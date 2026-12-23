@@ -11,7 +11,8 @@ run   per network, every certified ground-truth fixed point of every model, with
         stable          stability class (stable node or spiral)
         unstable_dirs   eigenvalues of the exact Jacobian with positive real part (0 = stable, 1 = saddle
                         with one unstable direction, ...)
-        margin          min |Re lambda| / max |lambda|: distance from a bifurcation (0 = on one)
+        margin          min |Re lambda| / max |lambda| (kept in the CSV only: it mixes closeness to a
+                        bifurcation with time-scale separation, so no figure uses it)
       and whether each of four methods found it (within --tol decades):
         gnn               the released pipeline (--refine_steps Newton steps), as in the reported scores
         gnn_random        the same number of starts as the GNN predicted, drawn by the solver's random
@@ -23,7 +24,6 @@ plot  fig_failure_by_class      recall of stable points and of saddles by number
       fig_failure_by_size       recall by the model's number of fixed points
       fig_failure_partial       share of each model's fixed points found (the count metric scores every
                                 model below 100 % as a failure)
-      fig_failure_spectrum      recall over unstable directions x distance from a bifurcation
       summary.json              the numbers behind every panel
 Intervals: 95 % percentile bootstrap over models.
 """
@@ -208,16 +208,20 @@ def plot(args):
     fig, axes = plt.subplots(1, len(nets), figsize=(3.6 * len(nets), 3.0), sharey=True, squeeze=False)
     for ax, net in zip(axes[0], nets):
         points = data[net][0]
-        classes = {"stable": lambda p: p["unstable_dirs"] == 0, "1 unstable\ndirection": lambda p: p["unstable_dirs"] == 1,
-                   "2+ unstable\ndirections": lambda p: p["unstable_dirs"] >= 2}
+        classes = {"stable": lambda p: p["unstable_dirs"] == 0,
+                          "saddle\n(1 unstable)": lambda p: p["unstable_dirs"] == 1,
+                   "2+ unstable": lambda p: p["unstable_dirs"] >= 2}
         vals = {g: {m: recall(points, m, f) for m in METHODS} for g, f in classes.items()}
         vals_all = {m: recall(points, m) for m in METHODS}
         summary[net] = {"recall_all": vals_all, "recall_by_class": {g.replace("\n", " "): v for g, v in vals.items()},
                         "points": len(points), "points_by_class": {g.replace("\n", " "): sum(f(p) for p in points)
                                                                    for g, f in classes.items()}}
         bars(ax, list(classes), vals, names.get(net, net))
-    axes[0, 0].set_ylabel("fixed points found (recall)")
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=2, bbox_to_anchor=(0.5, -0.02))
+        n_by = summary[net]["points_by_class"]
+        ax.set_xticks(range(len(classes)), [f"{g}\nn = {n_by[g.replace(chr(10), ' ')]}" for g in classes])
+        ax.set_xlabel("eigenvalues with Re λ > 0")
+    axes[0, 0].set_ylabel("share of true fixed points found")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=2, bbox_to_anchor=(0.5, -0.12))
     pt.save(fig, args.out_dir / "fig_failure_by_class")
 
     # by size
@@ -231,7 +235,7 @@ def plot(args):
         summary[net]["models_by_size"] = {b[2]: sum(b[0] <= r["n_gt"] <= b[1] for r in data[net][1]) for b in groups}
         bars(ax, [b[2] for b in groups], vals, names.get(net, net))
         ax.set_xlabel("fixed points of the model")
-    axes[0, 0].set_ylabel("fixed points found (recall)")
+    axes[0, 0].set_ylabel("share of true fixed points found")
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=2, bbox_to_anchor=(0.5, -0.05))
     pt.save(fig, args.out_dir / "fig_failure_by_size")
 
@@ -257,46 +261,6 @@ def plot(args):
     axes[0, 0].set_ylabel("share of models")
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=2, bbox_to_anchor=(0.5, -0.05))
     pt.save(fig, args.out_dir / "fig_failure_partial")
-
-    # spectrum: recall over unstable directions x margin
-    edges = np.array([0.0, 1e-3, 1e-2, 1e-1, 1.0001])
-    fig, axes = plt.subplots(len(nets), 2, figsize=(7.2, 2.6 * len(nets)), squeeze=False)
-    cmap = matplotlib.colors.LinearSegmentedColormap.from_list("blues", ["#eef5fd", "#9dc8f7", "#257de0", "#0e3d7e"])
-    for r, net in enumerate(nets):
-        points = data[net][0]
-        dmax = min(int(max(p["unstable_dirs"] for p in points)), 3)
-        for c, m in enumerate(("gnn", "verified")):
-            ax = axes[r, c]
-            R = np.full((len(edges) - 1, dmax + 1), np.nan)
-            N = np.zeros_like(R, dtype=int)
-            for p in points:
-                i = int(np.clip(np.searchsorted(edges, p["margin"], side="right") - 1, 0, len(edges) - 2))
-                j = min(int(p["unstable_dirs"]), dmax)
-                N[i, j] += 1
-                R[i, j] = (0.0 if np.isnan(R[i, j]) else R[i, j]) + p[f"found_{m}"]
-            R = R / np.maximum(N, 1)
-            R[N == 0] = np.nan
-            rows_used = np.flatnonzero(N.sum(axis=1) > 0)
-            R, N = R[rows_used], N[rows_used]
-            im = ax.imshow(R, origin="lower", cmap=cmap, vmin=0, vmax=1, aspect="auto")
-            for i in range(R.shape[0]):
-                for j in range(R.shape[1]):
-                    if N[i, j]:
-                        ax.text(j, i, f"{R[i, j]:.2f}\nn={N[i, j]}", ha="center", va="center", fontsize=6,
-                                color="white" if R[i, j] > 0.6 else pt.INK)
-            ax.set_xticks(range(dmax + 1), [str(j) if j < 3 else "3+" for j in range(dmax + 1)])
-            ax.set_yticks(range(len(rows_used)), [["<0.001", "0.001-0.01", "0.01-0.1", ">0.1"][i] for i in rows_used])
-            ax.set_title(f"{names.get(net, net)}: {LABELS[m]}", loc="left", fontsize=8)
-            ax.spines[:].set_visible(False)
-            ax.tick_params(length=0)
-            if r == len(nets) - 1:
-                ax.set_xlabel("unstable directions (0 = stable)")
-            if c == 0:
-                ax.set_ylabel("distance from bifurcation\nmin|Re λ| / max|λ|")
-    cb = fig.colorbar(im, ax=axes, fraction=0.03, pad=0.02)
-    cb.set_label("recall")
-    cb.outline.set_visible(False)
-    pt.save(fig, args.out_dir / "fig_failure_spectrum")
 
     (args.out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     for net, s in summary.items():
