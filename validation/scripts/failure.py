@@ -13,14 +13,17 @@ run   per network, every certified ground-truth fixed point of every model, with
                         with one unstable direction, ...)
         margin          min |Re lambda| / max |lambda| (kept in the CSV only: it mixes closeness to a
                         bifurcation with time-scale separation, so no figure uses it)
-      and whether each of four methods found it (within --tol decades):
+      and, at each matching tolerance of --tols (log10 decades in every gene, one-to-one), whether each
+      of four methods found it:
         gnn               the released pipeline (--refine_steps Newton steps), as in the reported scores
         gnn_random        the same number of starts as the GNN predicted, drawn by the solver's random
                           seeding, with the same Newton steps (validate.py's recall_random, per point)
         verified          verify.py's verified inference (network proposals)
         verified_random   the same search from random starts (verify.py --proposals random)
-      -> <net>_points.csv, <net>_models.csv
-plot  fig_failure_by_class      recall of stable points and of saddles by number of unstable directions
+      -> <net>_points.csv, <net>_models.csv (the models file also has each method's seconds and number
+         of Newton starts per model)
+plot  --tol picks one of the run's tolerances; figures go to <out_dir>/tol_<tol>/
+      fig_failure_by_class      recall of stable points and of saddles by number of unstable directions
       fig_failure_by_size       recall by the model's number of fixed points
       fig_failure_partial       share of each model's fixed points found (the count metric scores every
                                 model below 100 % as a failure)
@@ -68,17 +71,34 @@ def spectrum(case, gt, device):
     return (ev.real > 0).sum(axis=1), np.abs(ev.real).min(axis=1) / np.abs(ev).max(axis=1)
 
 
-def random_found(case, n_seeds, steps, gt, tol, gen, device):
-    """Ground-truth indices found by n_seeds solver seeds after `steps` Newton steps (validate.py's
-    random_seed_hits, returning the points instead of their number)."""
-    if n_seeds <= 0 or not len(gt):
-        return set()
+def random_points(case, n_seeds, steps, gen, device):
+    """Points reached by n_seeds solver seeds after `steps` Newton steps (validate.py's random_seed_hits,
+    returning the points instead of the number of ground-truth points they hit)."""
+    n = np.asarray(case[0]).shape[0]
+    if n_seeds <= 0:
+        return np.zeros((0, n))
     par = {k: np.asarray(v)[None] for k, v in zip(CASE_KEYS, case)}
     p = prepare_params(par, 0.05, device)
     x = evaluate.make_seeds(p, int(n_seeds), gen, 0)
     mask = torch.ones(1, x.shape[-1], dtype=torch.bool, device=x.device)
     x = evaluate.newton_refine(x, p["P"], p["K"], p["xmax"], p["adj"], p["T"], p["nh"], p["F"], mask, steps)
-    return {i for i, _ in match_fixed_points(gt, x[0].cpu().numpy(), tol)}
+    return x[0].cpu().numpy()
+
+
+def tag(tol):
+    return f"{tol:g}"
+
+
+def counting(pipe):
+    """Count the Newton starts of a VerifiedPipeline (each polishes `starts` with --newton steps)."""
+    pipe.starts = 0
+    polish = pipe.polish
+
+    def counted(starts, p):
+        pipe.starts += len(starts)
+        return polish(starts, p)
+    pipe.polish = counted
+    return pipe
 
 
 def predicted(pipe, case, n):
@@ -109,7 +129,8 @@ def run(args):
                                seed=args.seed)
         return verify.VerifiedPipeline(args.root, args.forced, device, v)
 
-    ver, ver_rand = verified("network"), verified("random")
+    ver, ver_rand = counting(verified("network")), counting(verified("random"))
+    tols = sorted(set(args.tols), reverse=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for net in args.networks:
         if (args.out_dir / f"{net}_models.csv").exists():
@@ -126,23 +147,33 @@ def run(args):
             gt, gst = (np.asarray(a) for a in case_fixed_points(ds, i))
             gt = gt.reshape(-1, n)
             dirs, margin = spectrum(case, gt, device)
-            pred, pst = predicted(base, case, n)
-            found = {"gnn": {a for a, _ in match_fixed_points(gt, pred, args.tol)},
-                     "gnn_random": random_found(case, len(pred), args.refine_steps, gt, args.tol, gen, device)}
-            row = {"case": i, "n_gt": len(gt), "stable_gt": int(sum(int(s) in STABLE for s in gst)),
-                   "n_pred_gnn": len(pred)}
+            out, cost = {}, {}
+            t = time.time()
+            out["gnn"] = predicted(base, case, n)[0]
+            cost["gnn"] = (time.time() - t, len(out["gnn"]))
+            t = time.time()
+            out["gnn_random"] = random_points(case, len(out["gnn"]), args.refine_steps, gen, device)
+            cost["gnn_random"] = (time.time() - t, len(out["gnn"]))
             for name, pipe in (("verified", ver), ("verified_random", ver_rand)):
-                vp, vs = predicted(pipe, case, n)
-                found[name] = {a for a, _ in match_fixed_points(gt, vp, args.tol)}
-                row[f"n_pred_{name}"] = len(vp)
+                pipe.starts, t = 0, time.time()
+                out[name] = predicted(pipe, case, n)[0]
+                cost[name] = (time.time() - t, pipe.starts)
+            row = {"case": i, "n_gt": len(gt), "stable_gt": int(sum(int(s) in STABLE for s in gst))}
             for m in METHODS:
-                row[f"found_{m}"] = len(found[m])
-            row["count_exact_gnn"] = int(len(pred) == len(gt) == len(found["gnn"]))
+                row[f"n_pred_{m}"] = len(out[m])
+                row[f"seconds_{m}"] = round(cost[m][0], 4)
+                row[f"newton_starts_{m}"] = cost[m][1]
+            found = {(m, tol): {a for a, _ in match_fixed_points(gt, out[m], tol)} for m in METHODS for tol in tols}
+            for tol in tols:
+                for m in METHODS:
+                    row[f"found_{m}_{tag(tol)}"] = len(found[m, tol])
+                row[f"count_exact_gnn_{tag(tol)}"] = int(len(out["gnn"]) == len(gt) == len(found["gnn", tol]))
             models.append(row)
             for a in range(len(gt)):
                 points.append({"case": i, "point": a, "stable": int(int(gst[a]) in STABLE),
                                "unstable_dirs": int(dirs[a]), "margin": float(margin[a]), "n_gt": len(gt),
-                               **{f"found_{m}": int(a in found[m]) for m in METHODS}})
+                               **{f"found_{m}_{tag(tol)}": int(a in found[m, tol]) for m in METHODS
+                                  for tol in tols}})
             if (i + 1) % 100 == 0:
                 print(f"{net}: {i + 1} models ({time.time() - t0:.0f} s)", flush=True)
         write_csv(args.out_dir / f"{net}_points.csv", points)
@@ -153,9 +184,22 @@ def run(args):
 # ---------------------------------------------------------------------------
 # plot
 # ---------------------------------------------------------------------------
-def read(path):
+def read(path, tol):
+    """Rows with found_<method> and count_exact_gnn taken at matching tolerance tol."""
     with open(path) as fh:
-        return [{k: float(v) for k, v in r.items()} for r in csv.DictReader(fh)]
+        rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(fh)]
+    key = f"found_gnn_{tag(tol)}"
+    if rows and key not in rows[0]:
+        if tol == 0.5 and "found_gnn" in rows[0]:
+            return rows          # results written before tolerances were recorded (0.5 only)
+        have = sorted({k.rsplit("_", 1)[1] for k in rows[0] if k.startswith("found_gnn_")})
+        raise SystemExit(f"{path} has no results at tol {tol:g} (has: {', '.join(have) or '0.5'})")
+    for r in rows:
+        for m in METHODS:
+            r[f"found_{m}"] = r[f"found_{m}_{tag(tol)}"]
+        if f"count_exact_gnn_{tag(tol)}" in r:
+            r["count_exact_gnn"] = r[f"count_exact_gnn_{tag(tol)}"]
+    return rows
 
 
 def recall(points, method, mask=None, draws=1000, seed=0):
@@ -183,7 +227,10 @@ def plot(args):
     nets = sorted(p.name[:-len("_points.csv")] for p in args.out_dir.glob("*_points.csv"))
     if not nets:
         raise SystemExit(f"no *_points.csv in {args.out_dir}; run first")
-    data = {n: (read(args.out_dir / f"{n}_points.csv"), read(args.out_dir / f"{n}_models.csv")) for n in nets}
+    data = {n: (read(args.out_dir / f"{n}_points.csv", args.tol), read(args.out_dir / f"{n}_models.csv", args.tol))
+            for n in nets}
+    src, args.out_dir = args.out_dir, args.out_dir / f"tol_{tag(args.tol)}"
+    args.out_dir.mkdir(exist_ok=True)
     names = {"krumsiek2011": "Krumsiek (hematopoiesis)", "shin2025": "Colorectal"}
     colors = {"gnn": pt.BLUE, "gnn_random": pt.BLUE, "verified": "#f47230", "verified_random": "#f47230"}
     control = {"gnn_random", "verified_random"}
@@ -262,13 +309,27 @@ def plot(args):
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=2, bbox_to_anchor=(0.5, -0.05))
     pt.save(fig, args.out_dir / "fig_failure_partial")
 
+    for net in nets:     # cost per model, where recorded
+        models = data[net][1]
+        if "seconds_gnn" in models[0]:
+            summary[net]["cost_median_per_model"] = {
+                m: {"seconds": float(np.median([r[f"seconds_{m}"] for r in models])),
+                    "newton_starts": float(np.median([r[f"newton_starts_{m}"] for r in models]))} for m in METHODS}
+    summary["matching_tolerance_decades"] = args.tol
+    summary["source"] = str(src)
     (args.out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
-    for net, s in summary.items():
+    print(f"matching tolerance {args.tol:g} decades -> {args.out_dir}")
+    for net in nets:
+        s = summary[net]
         line = " | ".join(f"{m} {s['recall_all'][m][0]:.3f}" for m in METHODS)
         st = " | ".join(f"{m} {s['recall_by_class']['stable'][m][0]:.3f}" for m in METHODS)
         print(f"{net}: recall {line}\n{' ' * len(net)}  stable {st}\n{' ' * len(net)}  GNN count exact "
               f"{s['gnn_count_exact']:.3f}, models with >=80% found but count wrong "
               f"{s['gnn_models_80pct_found_but_count_wrong']:.3f}")
+        if "cost_median_per_model" in s:
+            c = s["cost_median_per_model"]
+            print(f"{' ' * len(net)}  median per model: " + " | ".join(
+                f"{m} {c[m]['seconds']:.2f} s, {c[m]['newton_starts']:.0f} starts" for m in METHODS))
 
 
 def main():
@@ -283,11 +344,13 @@ def main():
     r.add_argument("--refine_steps", type=int, default=15)
     r.add_argument("--max_calls", type=int, default=20000)
     r.add_argument("--max_cases", type=int, default=0, help="0: all")
-    r.add_argument("--tol", type=float, default=0.5)
+    r.add_argument("--tols", type=float, nargs="+", default=[0.5, 0.1, 0.01],
+                   help="matching tolerances (log10 decades, every gene) recorded side by side")
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--no_cuda", action="store_true")
     p = sub.add_parser("plot")
     p.add_argument("--out_dir", type=Path, required=True)
+    p.add_argument("--tol", type=float, default=0.5, help="one of the run's --tols; figures go to tol_<tol>/")
     args = ap.parse_args()
     run(args) if args.command == "run" else plot(args)
 

@@ -15,7 +15,8 @@
 #   1. phase portraits (validation/scripts/phase_portraits.py), GNN and verified inference on the same call:
 #        colorectal  exact 2-D portrait of the SREBF1-YY1 SCC (all models)
 #        Krumsiek    projected portrait of the 8-gene root SCC (phenotype-matched models)
-#   2. failure analysis (validation/scripts/failure.py) on all/ and on matched/, then its figures
+#   2. failure analysis (validation/scripts/failure.py) on all/ and on matched/, then its figures at
+#      matching tolerances 0.5, 0.1 and 0.01 decades (logs/validation/failure_tol/<subset>/tol_<tol>/)
 #
 #   sbatch jobs/failure.sh
 #
@@ -54,17 +55,19 @@ portrait() {   # network subset
   fi
 }
 
-analysis() {   # subset
-  local subset=$1 dest=$FIGS/failure/$1
+analysis() {   # subset; results at matching tolerances 0.5, 0.1 and 0.01 decades, and each method's cost
+  local subset=$1 dest=$FIGS/failure_tol/$1
   [ -d "$OUT/$subset" ] || { stage "no $subset models"; return; }
   stage "failure analysis, $subset -> $dest"
   "$PYTHON" validation/scripts/failure.py run --data_dir "$OUT/$subset" --networks krumsiek2011 shin2025 \
-      "${CKPT[@]}" --out_dir "$dest"
-  "$PYTHON" validation/scripts/failure.py plot --out_dir "$dest"
+      "${CKPT[@]}" --out_dir "$dest" --tols 0.5 0.1 0.01
+  for tol in 0.5 0.1 0.01; do
+    "$PYTHON" validation/scripts/failure.py plot --out_dir "$dest" --tol "$tol"
+  done
 }
 
 portrait shin2025 all
 portrait krumsiek2011 matched
 analysis matched
 analysis all
-stage "finished: $FIGS/phase_portraits, $FIGS/failure"
+stage "finished: $FIGS/phase_portraits, $FIGS/failure_tol"
