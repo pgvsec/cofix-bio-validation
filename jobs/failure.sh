@@ -10,17 +10,21 @@
 #SBATCH --time=12:00:00
 #SBATCH --partition=a10
 #SBATCH --account=ayg
-# Failure analysis and 2-D phase portraits of the biological validation, on the RACIPE ensembles built by
-# jobs/racipe.sh. No network is retrained.
-#   1. phase portraits (validation/scripts/phase_portraits.py), GNN and verified inference on the same call:
-#        colorectal  exact 2-D portrait of the SREBF1-YY1 SCC (all models)
-#        Krumsiek    projected portrait of the 8-gene root SCC (phenotype-matched models)
-#   2. failure analysis (validation/scripts/failure.py) on all/ and on matched/, then its figures at
-#      matching tolerances 0.5, 0.1 and 0.01 decades (logs/validation/failure_tol/<subset>/tol_<tol>/)
+# Phase portraits and failure analysis of the biological validation. Two modes only: the pure GNN (no
+# Newton) and the GNN + 15 Newton steps (the released pipeline). No verified search. No retraining.
+#   1. phase portraits (validation/scripts/phase_portraits.py), 3 panels: ground truth | pure GNN | + Newton
+#        colorectal SREBF1-YY1 (2 genes, exact portrait)   success, typical, failure   (all models)
+#        colorectal 7-gene SCC (projected)                 typical, failure            (all models)
+#        Krumsiek 8-gene lineage switch (projected)        success, typical, failure   (matched models)
+#   2. failure analysis per fixed point (validation/scripts/failure.py) on matched/ and all/,
+#      figures at 0.1 and 0.5 decades
+#   3. size sweep (validation/scripts/size_sweep.py): random SCCs of 2-8 genes with training and with
+#      RACIPE parameters, and every SCC call of the two networks; figures
 #
 #   sbatch jobs/failure.sh
 #
-# Environment: REPO, PYTHON, OUT, RELEASE as in jobs/racipe.sh; FIGS (output). Finished steps are skipped.
+# Outputs under logs/validation/: phase_portraits_v2/, failure_v2/, size_sweep/. Finished steps are skipped,
+# so a resubmission after a timeout continues.
 
 set -euo pipefail
 REPO=${REPO:-/scratch/gilbreth/gupt1042/cofix}
@@ -33,41 +37,42 @@ FIGS=${FIGS:-$REPO/logs/validation}
 CKPT=(--root "$RELEASE"/root_seed{0,1,2}.pt --forced "$RELEASE"/forced_seed{0,1,2}.pt)
 stage() { echo "[$(date '+%F %T')] $*"; }
 
-for f in "$RELEASE"/root_seed{0,1,2}.pt "$RELEASE"/forced_seed{0,1,2}.pt validation/scripts/{phase_portraits,portraits,failure,verify}.py; do
-  [ -f "$f" ] || { echo "missing $REPO/$f"; exit 1; }
+for f in "$RELEASE"/root_seed{0,1,2}.pt "$RELEASE"/forced_seed{0,1,2}.pt \
+         validation/scripts/{phase_portraits,portraits,failure,size_sweep,racipe}.py; do
+  [ -f "$f" ] || { echo "missing $f"; exit 1; }
 done
 [ -d "$OUT/all" ] || { echo "missing $OUT/all: run jobs/racipe.sh first"; exit 1; }
 "$PYTHON" -c "import matplotlib" || { echo "matplotlib missing in $PYTHON"; exit 1; }
 
-portrait() {   # network subset
-  local net=$1 subset=$2 dest=$FIGS/phase_portraits/$1
-  if [ -z "$(ls "$dest"/gnn/*/summary.json 2>/dev/null)" ]; then
-    stage "phase portrait, $net ($subset), GNN"
-    "$PYTHON" validation/scripts/phase_portraits.py --data_dir "$OUT/$subset" --network "$net" "${CKPT[@]}" \
-        --mode gnn --out_dir "$dest/gnn"
-  fi
-  if [ -z "$(ls "$dest"/verified/*/summary.json 2>/dev/null)" ]; then
-    local case
-    case=$("$PYTHON" -c "import json,sys; print(json.load(open(sys.argv[1]))['case'])" "$(ls "$dest"/gnn/*/summary.json | head -1)")
-    stage "phase portrait, $net ($subset), verified, case $case"
-    "$PYTHON" validation/scripts/phase_portraits.py --data_dir "$OUT/$subset" --network "$net" "${CKPT[@]}" \
-        --mode verified --case "$case" --out_dir "$dest/verified"
-  fi
+# 1. phase portraits --------------------------------------------------------------------------------
+portrait() {   # network subset scc-label kind [--scc ...]
+  local net=$1 subset=$2 label=$3 kind=$4; shift 4
+  local dest=$FIGS/phase_portraits_v2/$net/$label/$kind
+  if [ -n "$(ls "$dest"/*/summary.json 2>/dev/null)" ]; then return; fi
+  stage "phase portrait: $net $label ($subset), $kind"
+  "$PYTHON" validation/scripts/phase_portraits.py --data_dir "$OUT/$subset" --network "$net" "${CKPT[@]}" \
+      --case "$kind" --out_dir "$dest" "$@" || stage "  no $kind call for $net $label"
 }
+for kind in success typical failure; do portrait shin2025 all pair "$kind"; done
+for kind in typical failure; do portrait shin2025 all scc7 "$kind" --scc largest; done
+for kind in success typical failure; do portrait krumsiek2011 matched scc8 "$kind"; done
 
-analysis() {   # subset; results at matching tolerances 0.5, 0.1 and 0.01 decades, and each method's cost
-  local subset=$1 dest=$FIGS/failure_tol/$1
-  [ -d "$OUT/$subset" ] || { stage "no $subset models"; return; }
+# 2. failure analysis -------------------------------------------------------------------------------
+for subset in matched all; do
+  dest=$FIGS/failure_v2/$subset
+  [ -d "$OUT/$subset" ] || continue
   stage "failure analysis, $subset -> $dest"
   "$PYTHON" validation/scripts/failure.py run --data_dir "$OUT/$subset" --networks krumsiek2011 shin2025 \
-      "${CKPT[@]}" --out_dir "$dest" --tols 0.5 0.1 0.01
-  for tol in 0.5 0.1 0.01; do
-    "$PYTHON" validation/scripts/failure.py plot --out_dir "$dest" --tol "$tol"
-  done
-}
+      "${CKPT[@]}" --out_dir "$dest" --tols 0.5 0.1
+  for tol in 0.1 0.5; do "$PYTHON" validation/scripts/failure.py plot --out_dir "$dest" --tol "$tol"; done
+done
 
-portrait shin2025 all
-portrait krumsiek2011 matched
-analysis matched
-analysis all
-stage "finished: $FIGS/phase_portraits, $FIGS/failure_tol"
+# 3. size sweep ---------------------------------------------------------------------------------------
+dest=$FIGS/size_sweep
+stage "size sweep, synthetic SCCs -> $dest"
+"$PYTHON" validation/scripts/size_sweep.py synthetic "${CKPT[@]}" --out_dir "$dest" --graphs 60 --draws 5
+stage "size sweep, biological SCCs -> $dest"
+"$PYTHON" validation/scripts/size_sweep.py real "${CKPT[@]}" --out_dir "$dest" --data_dir "$OUT/all" \
+    --networks krumsiek2011 shin2025
+"$PYTHON" validation/scripts/size_sweep.py plot --out_dir "$dest"
+stage "finished: $FIGS/phase_portraits_v2, $FIGS/failure_v2, $FIGS/size_sweep"

@@ -15,11 +15,10 @@ run   per network, every certified ground-truth fixed point of every model, with
                         bifurcation with time-scale separation, so no figure uses it)
       and, at each matching tolerance of --tols (log10 decades in every gene, one-to-one), whether each
       of four methods found it:
-        gnn               the released pipeline (--refine_steps Newton steps), as in the reported scores
-        gnn_random        the same number of starts as the GNN predicted, drawn by the solver's random
-                          seeding, with the same Newton steps (validate.py's recall_random, per point)
-        verified          verify.py's verified inference (network proposals)
-        verified_random   the same search from random starts (verify.py --proposals random)
+        raw               the pure GNN: the count head's k slots per SCC call, composed, no Newton step
+        gnn               the released pipeline: the same slots after --refine_steps Newton steps
+        gnn_random        as many starts as the GNN predicted, drawn by the solver's random seeding, with
+                          the same Newton steps (validate.py's recall_random, per point)
       -> <net>_points.csv, <net>_models.csv (the models file also has each method's seconds and number
          of Newton starts per model)
 plot  --tol picks one of the run's tolerances; figures go to <out_dir>/tol_<tol>/
@@ -49,9 +48,8 @@ from model import hill_jacobian  # noqa: E402
 from network import torch_device  # noqa: E402
 from solver import prepare_params  # noqa: E402
 
-METHODS = ("gnn", "gnn_random", "verified", "verified_random")
-LABELS = {"gnn": "GNN", "gnn_random": "random starts, same budget", "verified": "GNN + verified search",
-          "verified_random": "verified search, random starts"}
+METHODS = ("raw", "gnn", "gnn_random")
+LABELS = {"raw": "pure GNN (no Newton)", "gnn": "GNN + Newton", "gnn_random": "random starts, same Newton budget"}
 STABLE = validate.STABLE
 SIZE_BINS = ((1, 8, "1-8"), (9, 16, "9-16"), (17, 45, "17-45"), (46, 100, "46-100"), (101, 10 ** 9, ">100"))
 
@@ -89,18 +87,6 @@ def tag(tol):
     return f"{tol:g}"
 
 
-def counting(pipe):
-    """Count the Newton starts of a VerifiedPipeline (each polishes `starts` with --newton steps)."""
-    pipe.starts = 0
-    polish = pipe.polish
-
-    def counted(starts, p):
-        pipe.starts += len(starts)
-        return polish(starts, p)
-    pipe.polish = counted
-    return pipe
-
-
 def predicted(pipe, case, n):
     try:
         fps, stab = pipe.predict(*case)
@@ -118,18 +104,10 @@ def write_csv(path, rows):
 
 
 def run(args):
-    import verify
     device = torch_device(args.no_cuda)
     gen = seeded_generator(device, args.seed)
     base = validate.real_grn.RealPipeline(args.root, args.forced, device, args.refine_steps, args.max_calls)
-
-    def verified(proposals):
-        v = argparse.Namespace(proposals=proposals, random_starts=48, midpoints=1, flips=1, newton=40, gauges=4,
-                               search="index", refine_steps=args.refine_steps, max_calls=args.max_calls,
-                               seed=args.seed)
-        return verify.VerifiedPipeline(args.root, args.forced, device, v)
-
-    ver, ver_rand = counting(verified("network")), counting(verified("random"))
+    raw = validate.real_grn.RealPipeline(args.root, args.forced, device, 0, args.max_calls)
     tols = sorted(set(args.tols), reverse=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for net in args.networks:
@@ -149,15 +127,14 @@ def run(args):
             dirs, margin = spectrum(case, gt, device)
             out, cost = {}, {}
             t = time.time()
+            out["raw"] = predicted(raw, case, n)[0]
+            cost["raw"] = (time.time() - t, 0)
+            t = time.time()
             out["gnn"] = predicted(base, case, n)[0]
             cost["gnn"] = (time.time() - t, len(out["gnn"]))
             t = time.time()
             out["gnn_random"] = random_points(case, len(out["gnn"]), args.refine_steps, gen, device)
             cost["gnn_random"] = (time.time() - t, len(out["gnn"]))
-            for name, pipe in (("verified", ver), ("verified_random", ver_rand)):
-                pipe.starts, t = 0, time.time()
-                out[name] = predicted(pipe, case, n)[0]
-                cost[name] = (time.time() - t, pipe.starts)
             row = {"case": i, "n_gt": len(gt), "stable_gt": int(sum(int(s) in STABLE for s in gst))}
             for m in METHODS:
                 row[f"n_pred_{m}"] = len(out[m])
@@ -232,16 +209,16 @@ def plot(args):
     src, args.out_dir = args.out_dir, args.out_dir / f"tol_{tag(args.tol)}"
     args.out_dir.mkdir(exist_ok=True)
     names = {"krumsiek2011": "Krumsiek (hematopoiesis)", "shin2025": "Colorectal"}
-    colors = {"gnn": pt.BLUE, "gnn_random": pt.BLUE, "verified": "#f47230", "verified_random": "#f47230"}
-    control = {"gnn_random", "verified_random"}
+    colors = {"raw": "#9dc8f7", "gnn": pt.BLUE, "gnn_random": pt.GHOST}
+    control = {"gnn_random"}
     summary = {}
 
     def bars(ax, groups, values, title):
         w = 0.8 / len(METHODS)
         for k, m in enumerate(METHODS):
-            x = np.arange(len(groups)) + (k - 1.5) * w
+            x = np.arange(len(groups)) + (k - (len(METHODS) - 1) / 2) * w
             v = np.array([values[g][m] for g in groups])
-            ax.bar(x, v[:, 0], w * 0.92, color=colors[m], alpha=0.35 if m in control else 1.0,
+            ax.bar(x, v[:, 0], w * 0.92, color=colors[m], alpha=1.0,
                    hatch="///" if m in control else None, edgecolor="white", linewidth=0, label=LABELS[m])
             ax.errorbar(x, v[:, 0], yerr=[v[:, 0] - v[:, 1], v[:, 2] - v[:, 0]], fmt="none", ecolor=pt.MUTED,
                         elinewidth=0.8, capsize=0)
