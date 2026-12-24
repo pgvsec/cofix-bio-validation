@@ -1,0 +1,88 @@
+{
+  "network": "shin2025",
+  "case": 1038,
+  "selection": {
+    "calls_of_this_scc": 17519,
+    "calls_with_2plus_whole_network_stable_states": 4954,
+    "rates_among_those": {
+      "raw": {
+        "exact": 0.0,
+        "recall": 0.06649477541050346
+      },
+      "gnn": {
+        "exact": 0.1606782398062172,
+        "recall": 0.5322296105306011
+      }
+    },
+    "matching_tolerance_decades": 0.1,
+    "rule": "median number of fixed points among all those calls",
+    "pool": 4954
+  },
+  "parent_input_u": [
+    1.0,
+    38.63898339683723,
+    1.0,
+    0.9996233504893883,
+    0.9994880476910083,
+    1.0,
+    1.0
+  ],
+  "whole_network_stable_states_in_slice": 3,
+  "ground_truth_points": 5,
+  "no_newton": {
+    "points": 3,
+    "found": 1,
+    "exact": false,
+    "wrong_stability": 0,
+    "distance_of_nearest_slot_to_each_true_point_decades": [
+      0.7586473733121992,
+      2.4251378795433554,
+      1.3491453140973002,
+      0.360564905091584,
+      0.01682538615237883
+    ]
+  },
+  "with_newton": {
+    "points": 3,
+    "found": 3,
+    "exact": false,
+    "wrong_stability": 0
+  },
+  "portrait": {
+    "kind": "projection of a 7-gene SCC",
+    "genes": [
+      "DDIT3",
+      "FOSL2",
+      "FOXO3",
+      "JUN",
+      "KLF5",
+      "NFIL3",
+      "RELB"
+    ],
+    "plane_through": [
+      0,
+      2,
+      4
+    ],
+    "axes": [
+      "JUN+, DDIT3+, NFIL3+",
+      "KLF5+, FOXO3+, NFIL3-"
+    ],
+    "markers": {
+      "raw": {
+        "predicted": 3,
+        "matched": 1,
+        "wrong_stability": 0,
+        "spurious": 2,
+        "missed": 4
+      },
+      "gnn": {
+        "predicted": 3,
+        "matched": 3,
+        "wrong_stability": 0,
+        "spurious": 0,
+        "missed": 2
+      }
+    }
+  }
+}

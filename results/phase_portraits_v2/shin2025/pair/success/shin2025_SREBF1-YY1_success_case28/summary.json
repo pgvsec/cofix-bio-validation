@@ -1,0 +1,70 @@
+{
+  "network": "shin2025",
+  "case": 28,
+  "selection": {
+    "calls_of_this_scc": 5000,
+    "calls_with_2plus_whole_network_stable_states": 940,
+    "rates_among_those": {
+      "raw": {
+        "exact": 0.7648936170212766,
+        "recall": 0.9045454545454545
+      },
+      "gnn": {
+        "exact": 0.9670212765957447,
+        "recall": 0.9828671328671329
+      }
+    },
+    "matching_tolerance_decades": 0.1,
+    "rule": "GNN + Newton exact; most fixed points (ties: most stable, lowest case)",
+    "pool": 909
+  },
+  "parent_input_u": [
+    12.75328718568397,
+    61.00424782176152
+  ],
+  "whole_network_stable_states_in_slice": 5,
+  "ground_truth_points": 5,
+  "no_newton": {
+    "points": 5,
+    "found": 4,
+    "exact": false,
+    "wrong_stability": 0,
+    "distance_of_nearest_slot_to_each_true_point_decades": [
+      0.08200404095880329,
+      0.13659491219943587,
+      0.0447799205755004,
+      0.044246780310258416,
+      0.02808196596426038
+    ]
+  },
+  "with_newton": {
+    "points": 5,
+    "found": 5,
+    "exact": true,
+    "wrong_stability": 0
+  },
+  "portrait": {
+    "kind": "exact 2-D",
+    "genes": [
+      "SREBF1",
+      "YY1"
+    ],
+    "separatrices": 2,
+    "markers": {
+      "raw": {
+        "predicted": 5,
+        "matched": 4,
+        "wrong_stability": 0,
+        "spurious": 1,
+        "missed": 1
+      },
+      "gnn": {
+        "predicted": 5,
+        "matched": 5,
+        "wrong_stability": 0,
+        "spurious": 0,
+        "missed": 0
+      }
+    }
+  }
+}

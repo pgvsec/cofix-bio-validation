@@ -1,0 +1,90 @@
+{
+  "network": "krumsiek2011",
+  "case": 97,
+  "selection": {
+    "calls_of_this_scc": 299,
+    "calls_with_2plus_whole_network_stable_states": 84,
+    "rates_among_those": {
+      "raw": {
+        "exact": 0.0,
+        "recall": 0.0
+      },
+      "gnn": {
+        "exact": 0.10714285714285714,
+        "recall": 0.4431279620853081
+      }
+    },
+    "matching_tolerance_decades": 0.1,
+    "rule": "median number of fixed points among those where GNN + Newton is not exact",
+    "pool": 75
+  },
+  "parent_input_u": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "whole_network_stable_states_in_slice": 2,
+  "ground_truth_points": 5,
+  "no_newton": {
+    "points": 3,
+    "found": 0,
+    "exact": false,
+    "wrong_stability": 0,
+    "distance_of_nearest_slot_to_each_true_point_decades": [
+      0.5643066718831822,
+      0.9890605759432233,
+      2.2373599871931256,
+      2.466027471269505,
+      0.4059266820936447
+    ]
+  },
+  "with_newton": {
+    "points": 3,
+    "found": 2,
+    "exact": false,
+    "wrong_stability": 0
+  },
+  "portrait": {
+    "kind": "projection of a 8-gene SCC",
+    "genes": [
+      "Cebpa",
+      "EKLF",
+      "Fli1",
+      "Fog1",
+      "Gata1",
+      "Gata2",
+      "Pu1",
+      "SCL"
+    ],
+    "plane_through": [
+      0,
+      4,
+      1
+    ],
+    "axes": [
+      "Cebpa+, Pu1+, Gata1-",
+      "Pu1+, Gata1+, Fog1+"
+    ],
+    "markers": {
+      "raw": {
+        "predicted": 3,
+        "matched": 0,
+        "wrong_stability": 0,
+        "spurious": 3,
+        "missed": 5
+      },
+      "gnn": {
+        "predicted": 3,
+        "matched": 2,
+        "wrong_stability": 0,
+        "spurious": 1,
+        "missed": 3
+      }
+    }
+  }
+}
