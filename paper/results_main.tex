@@ -1,0 +1,41 @@
+% PNAS main text: results on the biological networks.
+% Numbers: results/ (Gilbreth run of jobs/failure.sh, 0.1-decade matching). Details in results_si.tex.
+
+\subsection{Performance on biological networks}
+For each network we score the 2{,}000 RACIPE models by recall, the share of certified fixed points recovered within 0.1 decades in every gene, and by stable recall, the same share among stable fixed points (\emph{SI Appendix}). We compare the pure GNN with the GNN followed by 15 Newton steps on the exact equations, our standard pipeline. Newton can only move a proposed point onto a nearby root; it cannot add points the GNN did not propose. As a control, Newton is started from the same number of random initial conditions.
+
+GNN proposals recover about three times as many fixed points as random starts with the same budget (Table~\ref{tab:bio}). The margin is largest for stable states: 66\% of the myeloid and 81\% of the colorectal stable states, against 27\% and 48\%, rising to 84\% and 95\% on models whose stable states reproduce the published Boolean steady states. The pure GNN alone places almost no point within 0.1 decades (recall 0.001 and 0.036): its outputs lie in the right basins, and Newton refinement supplies the precision. Whole-network exact rates are low (13\% and 18\%), because a model counts as exact only if every fixed point is found, including saddles without a phenotypic counterpart.
+
+\begin{table}[t]
+\centering
+\caption{Fixed points recovered on the biological networks (recall within 0.1 decades). ``Matched'': models whose stable states reproduce the published Boolean steady states. Exact: correct number of points, all matched.}
+\label{tab:bio}
+\begin{tabular}{llccccc}
+ & & Pure GNN & \multicolumn{3}{c}{GNN + Newton} & Random starts \\
+Network & Models & Recall & Recall & Stable & Exact & Recall / Stable \\ \hline
+Myeloid    & all (2{,}000) & 0.001 & 0.42 & 0.66 & 0.13 & 0.13 / 0.27 \\
+           & matched (299)  & 0.001 & 0.48 & 0.84 & 0.22 & 0.17 / 0.39 \\
+Colorectal & all (2{,}000) & 0.036 & 0.52 & 0.81 & 0.18 & 0.15 / 0.48 \\
+           & matched (75)   & 0.025 & 0.60 & 0.95 & 0.72 & 0.26 / 0.63 \\
+\end{tabular}
+\end{table}
+
+\paragraph{Composition is exact; small modules are solved.}
+Solving each whole network directly gave the same fixed points as composing its SCC solutions in all 400 models tested, so errors come from individual SCC calls, not from composition. Modules within the training range are recovered almost perfectly: 95--99\% of fixed points, with the exact set in 89--99\% of calls, and 97\% exact among the 940 calls in which the colorectal $\{$SREBF1, YY1$\}$ module switches between phenotypes (Fig.~\ref{fig:portraits}A). All errors are concentrated in the two large modules: the seven-gene colorectal SCC (recall 0.56) and the eight-gene myeloid lineage switch (0.41).
+
+\paragraph{Failures track the number of coexisting fixed points.}
+Both large modules exceed the training sizes ($n \le 6$), but size alone does not explain their failure. On random SCCs, recall decreases smoothly with size, from 0.99 at $n = 2$ to 0.76 at $n = 6$ and 0.74 at $n = 7$, with no break at the training boundary (Fig.~\ref{fig:size}A), and the exact set is returned in 64--77\% of seven- and eight-gene calls, against 40\% and 12\% for the biological modules. What separates them is multistability: random SCCs of these sizes have about two fixed points per call, the biological modules 4.4 and 5.0, about half of them unstable. Recall falls steeply with the number of fixed points in every population, and at equal count the biological modules score like random ones (Fig.~\ref{fig:size}B). When many fixed points coexist, the GNN proposes only about 0.7 points per true point, and Newton cannot recover a point that was never proposed.
+
+\paragraph{Limitations.}
+Our approach is as accurate as its largest multistable SCC permits: decomposition keeps most modules small, but a single large multistable switch, such as the eight-gene myeloid lineage core, bounds whole-network accuracy. The pure GNN's positions are not accurate to 0.1 decades beyond the smallest SCCs, so Newton refinement is a required part of the method. Training on larger and more multistable SCCs is the direct remedy; any finite training range leaves a boundary of this kind.
+
+% --- figures ---
+\begin{figure}[t]
+\caption{Phase portraits of single SCC calls. Left: ground truth (certified solver; exact flow). Middle: pure GNN. Right: GNN + 15 Newton steps. Markers: matched (blue), matched with the wrong stability (orange ring), unmatched prediction (red), missed true point (grey); the flow in the GNN panels is for reference only. (A) Colorectal $\{$SREBF1, YY1$\}$ module. (B) Myeloid eight-gene module, projected on the plane through three fixed points: the pure GNN places none of the five points within 0.1 decades, and Newton recovers all five. Panels chosen by fixed rules; typical and failure cases in \emph{SI Appendix}.}
+\label{fig:portraits}
+\end{figure}
+
+\begin{figure}[t]
+\caption{Recall against SCC size and multiplicity. (A) Share of true fixed points recovered by GNN + Newton (left) and the pure GNN (right) on random SCCs with training (blue) and RACIPE (orange) parameters, 300 calls per size; dotted, random starts with the same Newton budget; markers, SCCs of the biological networks; training sizes shaded. (B) GNN + Newton recall against the number of true fixed points per SCC call, for SCCs of 2--6 and 7--8 genes. Bands: 95\% bootstrap intervals.}
+\label{fig:size}
+\end{figure}

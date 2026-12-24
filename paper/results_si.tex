@@ -1,0 +1,91 @@
+% SI Appendix: biological validation, detailed results.
+% Numbers: results/ (Gilbreth run of jobs/failure.sh).
+
+\subsection*{Evaluation protocol}
+\paragraph{Metrics.} A predicted point matches a certified fixed point if it lies within 0.1 decades of it in every gene; each certified point is matched at most once. Recall is the share of certified fixed points matched; stable recall is the same share among stable points. For whole networks, a model is exact if the predicted set has the correct number of points and every point is matched. For single SCC calls, exact additionally requires every predicted stability label to be correct.
+
+\paragraph{Inference modes and control.} The pure GNN reports the network's position and stability outputs directly. GNN + Newton applies 15 Newton steps on the exact equations to each proposed point. The number of points and their stability labels come from the GNN in both modes. The control starts the same 15 Newton steps from as many random initial conditions as the GNN proposes, drawn by the solver's seeding.
+
+\paragraph{Matched subset.} A model is matched if the binarized stable states of the whole network are a subset of the published Boolean fixed points: 299 of 2{,}000 myeloid and 75 of 2{,}000 colorectal models.
+
+\paragraph{Matching tolerance.} Table~\ref{tab:si_tol} repeats Table~1 at 0.5 decades. GNN + Newton recall is unchanged, because refined points converge onto roots; the pure GNN's recall rises to 0.17--0.27.
+
+\begin{table}[h]
+\centering
+\caption{Whole-network recall at 0.5 decades (pure GNN / GNN + Newton / random starts).}
+\label{tab:si_tol}
+\begin{tabular}{llcc}
+Network & Models & Recall & Stable recall \\ \hline
+Myeloid    & all     & 0.17 / 0.42 / 0.14 & 0.25 / 0.66 / 0.27 \\
+           & matched & 0.21 / 0.48 / 0.18 & 0.39 / 0.84 / 0.40 \\
+Colorectal & all     & 0.27 / 0.53 / 0.16 & 0.41 / 0.82 / 0.49 \\
+           & matched & 0.22 / 0.61 / 0.27 & 0.36 / 0.95 / 0.63 \\
+\end{tabular}
+\end{table}
+
+\paragraph{Cost.} Median time per model is 0.19~s (myeloid) and 0.44~s (colorectal) for GNN + Newton, including 3 and 15 Newton starts respectively.
+
+\subsection*{Results per SCC}
+\begin{table}[h]
+\centering
+\caption{Recall and exact rate per SCC over all SCC calls of the 2{,}000 models of each network.}
+\label{tab:si_scc}
+\begin{tabular}{llccccc}
+Network & SCC & Calls & Pure GNN & GNN + Newton & Exact & Fixed points per call \\ \hline
+Colorectal & $\{$SREBF1, YY1$\}$ & 5{,}000 & 0.92 & 0.99 & 0.99 & 1.6 \\
+           & $\{$CDX2, MYC, SMARCA4$\}$ & 2{,}000 & 0.70 & 0.95 & 0.89 & 2.5 \\
+           & seven-gene SCC & 17{,}519 & 0.06 & 0.56 & 0.40 & 4.4 \\
+Myeloid    & $\{$Gfi-1, EgrNab, c-Jun$\}$ & 9{,}941 & 0.92 & 0.99 & 0.99 & 1.4 \\
+           & eight-gene SCC & 2{,}000 & 0.00 & 0.41 & 0.12 & 5.0 \\
+\end{tabular}
+\end{table}
+
+Among calls whose input slice contains at least two whole-network stable states, i.e.\ where the module switches between phenotypes, GNN + Newton is exact in 97\% of the 940 $\{$SREBF1, YY1$\}$ calls (pure GNN 76\%), 16\% of the 4{,}954 seven-gene calls (pure GNN 0\%) and 11\% of the 84 matched-model eight-gene calls (pure GNN 0\%).
+
+\subsection*{Size sweep}
+Random strongly connected SCCs of 2--8 genes were drawn from the training topology generator (exhaustive enumeration for $n \le 3$), 60 graphs with 5 parameter draws each per size, with training parameters and with RACIPE parameters; all 4{,}200 calls were certified. Table~\ref{tab:si_size} gives recall by size.
+
+\begin{table}[h]
+\centering
+\caption{Recall on random SCCs (pure GNN / GNN + Newton / random starts).}
+\label{tab:si_size}
+\begin{tabular}{lccccccc}
+$n$ & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\ \hline
+Training params & .96/.99/.67 & .73/.93/.54 & .58/.90/.56 & .50/.86/.56 & .37/.76/.47 & .31/.74/.48 & .19/.65/.41 \\
+RACIPE params   & .90/.97/.62 & .62/.94/.51 & .36/.84/.50 & .28/.86/.53 & .21/.78/.46 & .19/.77/.45 & .14/.67/.47 \\
+\end{tabular}
+\end{table}
+
+\paragraph{Multiplicity.} Random SCCs of seven or eight genes have about two fixed points per call (7--11\% of calls with four or more; about a third of the points unstable); the biological modules have 4.4 (colorectal) and 5.0 (myeloid), with 45\% and 52\% of calls at four or more and about half of the points unstable. At equal count, recall agrees: for seven- and eight-gene calls with four or five fixed points it is 0.64 (colorectal, 3{,}387 calls) and 0.46 (myeloid, 450 calls), against 0.43 and 0.48 for random SCCs with training and RACIPE parameters (32 and 39 calls; such calls are rare there).
+
+\paragraph{Proposal count.} In seven- and eight-gene calls with four or five fixed points, the GNN proposes 0.65--0.78 points per true point in every population. When a large module has a single fixed point, the myeloid GNN instead proposes 2.5 points on average, and only 47\% of those calls are exact (91--95\% for the other populations).
+
+\paragraph{Raw positions.} The pure GNN's median position error on random SCCs rises from 0.02 decades at $n = 2$ to 0.21 at $n = 6$ and 0.42 at $n = 8$; on the biological modules it is 0.76 (colorectal seven-gene) and 0.96 (myeloid eight-gene). Even in seven- and eight-gene calls with a single fixed point, the pure GNN places it within 0.1 decades in at most 1\% of biological calls, against 40--56\% of random ones, so the real topologies, not only their multiplicity, degrade the raw positions.
+
+\paragraph{Parameter distribution.} Replacing training parameters with RACIPE's leaves GNN + Newton recall within a few points at every size (0.78 vs.\ 0.76 at $n = 6$) but lowers pure-GNN recall (0.21 vs.\ 0.37 at $n = 6$).
+
+\subsection*{Recall by fixed-point class}
+On the whole networks (Fig.~\ref{fig:si_class}), GNN + Newton recovers 66\% and 81\% of stable states (myeloid, colorectal), 34\% and 60\% of saddles with one unstable direction, and 14\% and 36\% of points with two or more; random starts recover 27\%, 48\%; 7\%, 14\%; and 2\%, 2\%.
+
+\begin{figure}[h]
+\caption{Recall by fixed-point class on the whole networks (2{,}000 models each). The pure GNN recovers $<0.2\%$ of myeloid fixed points in every class, so its bars are not visible.}
+\label{fig:si_class}
+\end{figure}
+
+\subsection*{Phase portraits}
+Portraits are chosen by fixed rules among SCC calls whose input slice contains at least two whole-network stable states. Success: GNN + Newton exact, most fixed points (ties: most stable, lowest index). Typical: median number of fixed points among all such calls. Failure: median number of fixed points among calls where GNN + Newton is not exact. Two-gene modules are drawn exactly; larger modules are projected on the plane through three fixed points, so points off that plane can appear close. Figs.~\ref{fig:si_port_pair}--\ref{fig:si_port_8} show all cases.
+
+\begin{figure}[h]
+\caption{Colorectal $\{$SREBF1, YY1$\}$. Success (5 fixed points, all found), typical (3, all found also by the pure GNN) and failure (3; the GNN predicts one point and misses two).}
+\label{fig:si_port_pair}
+\end{figure}
+
+\begin{figure}[h]
+\caption{Colorectal seven-gene SCC. Typical (5 fixed points; pure GNN 1, GNN + Newton 3) and failure (5; pure GNN 0, GNN + Newton 4, one with the wrong stability). A success case was not drawn for this module.}
+\label{fig:si_port_7}
+\end{figure}
+
+\begin{figure}[h]
+\caption{Myeloid eight-gene SCC. Success (5 fixed points; pure GNN 0, GNN + Newton 5), typical (5; the GNN proposes 3, Newton recovers 2) and failure (5; same).}
+\label{fig:si_port_8}
+\end{figure}
