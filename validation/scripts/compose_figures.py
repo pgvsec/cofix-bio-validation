@@ -1,30 +1,26 @@
-"""Compose the two biological-validation figures (one per network) from the results/ folder.
+"""Compose the two biological-validation figures (one per network) with TikZ.
 
     python validation/scripts/compose_figures.py --results results --out paper/figures
 
-Per network: (A) the network drawn from its rules (functional, signed edges; multi-gene SCCs boxed),
-(B) recall per SCC module and for the whole network, (C, D) phase portraits. The portrait PDFs are
-merged as vector graphics, cropped to their panels; one portrait's legend is kept at the bottom.
-Needs matplotlib, pandas, pypdf, and pdftocairo for the PNG preview.
+Per network: (A) the network, drawn in TikZ from its functional signed edges, (B) recall per SCC
+module and for the whole network, (C, D) phase portraits. Bars and portraits are vector PDFs placed
+with \\includegraphics (portraits cropped to their panels; one legend kept). Writes
+<out>/fig_bio_<network>.{tex,pdf,png} and <out>/parts/. Needs matplotlib, pandas, pdflatex (TikZ,
+standalone, helvet, sansmath) and pdftocairo.
 """
-import argparse, json, subprocess, sys
+import argparse, json, os, subprocess, sys
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Circle
 import numpy as np
 import pandas as pd
-from pypdf import PdfReader, PdfWriter, Transformation
-from pypdf.generic import DecodedStreamObject
 
-PT = 1 / 72                       # inch per point
-WIDTH = 504.0                     # 17.8 cm, PNAS full width, in points
-ACT, REP = "#3a3a3a", "#d0453c"
+ACT, REP = "3a3a3a", "d0453c"
 C_PURE, C_GNN, C_RAND = "#9ec9f5", "#2a7de1", "#c8c8c8"
-MODULE_FILL = ["#e8f1fc", "#fdf0e4", "#eaf5ea"]
-plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7, "pdf.fonttype": 42,
+WIDTH = 17.8                      # cm, PNAS full width
+plt.rcParams.update({"font.family": ["Nimbus Sans", "DejaVu Sans"], "font.size": 7, "pdf.fonttype": 42,
                      "axes.spines.top": False, "axes.spines.right": False})
 
 # Signed functional edges (regulator, target, sign): the ODE networks of validation/scripts/racipe.py,
@@ -32,7 +28,7 @@ plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7, "pdf.fonttype
 NETWORKS = {
     "krumsiek2011": {
         "title": "Myeloid differentiation (Krumsiek et al.)",
-        "label": {"Cebpa": "C/EBPα", "EKLF": "EKLF", "EgrNab": "EgrNab", "Fli1": "Fli-1", "Fog1": "FOG-1",
+        "label": {"Cebpa": r"C/EBP$\alpha$", "EKLF": "EKLF", "EgrNab": "EgrNab", "Fli1": "Fli-1", "Fog1": "FOG-1",
                   "Gata1": "GATA-1", "Gata2": "GATA-2", "Gfi1": "Gfi-1", "Pu1": "PU.1", "SCL": "SCL",
                   "cJun": "c-Jun"},
         "edges": [("Cebpa", "Cebpa", 1), ("Fog1", "Cebpa", -1), ("Gata1", "Cebpa", -1), ("SCL", "Cebpa", -1),
@@ -79,91 +75,75 @@ NETWORKS = {
         "legend_from": 0,
     },
 }
-NODE_H = 0.085
 
 
-def draw_network(ax, spec):
-    from matplotlib.path import Path as MPath
+# --------------------------------------------------------------------------- panel A (TikZ)
+def tikz_network(spec, x0, y0, w, h):
+    """TikZ code drawing the network inside the box (x0, y0)-(x0 + w, y0 + h), in cm."""
     pos, lab = spec["pos"], spec["label"]
-    ax.set_aspect("equal"); ax.axis("off"); ax.set_anchor("W")
     xs, ys = zip(*pos.values())
-    xmin, xmax = min(xs) - 0.22, max(xs) + 0.20
-    ymin, ymax = min(ys) - 0.12, max(ys) + 0.16
-    ax.set_xlim(xmin, xmax); ax.set_ylim(ymin - 0.16, ymax)
-    ax.apply_aspect()
-    renderer = ax.figure.canvas.get_renderer()
-    nodes, width = {}, {}
-    for g, (x, y) in pos.items():
-        txt = ax.text(x, y, lab.get(g, g), ha="center", va="center", fontsize=5.6, zorder=4)
-        bb = txt.get_window_extent(renderer).transformed(ax.transData.inverted())
-        width[g] = w = bb.width + 0.04
-        nodes[g] = FancyBboxPatch((x - w / 2, y - NODE_H / 2), w, NODE_H,
-                                  boxstyle="round,pad=0,rounding_size=0.035", fc="white", ec="#333333",
-                                  lw=0.7, zorder=3)
-        ax.add_patch(nodes[g])
-    for k, (members, name) in enumerate(zip(spec["modules"], spec["module_names"])):
-        x0 = min(pos[g][0] - width[g] / 2 for g in members) - 0.035
-        x1 = max(pos[g][0] + width[g] / 2 for g in members) + 0.035
-        y0 = min(pos[g][1] for g in members) - NODE_H / 2 - 0.035
-        y1 = max(pos[g][1] for g in members) + NODE_H / 2 + 0.075
-        ax.add_patch(FancyBboxPatch((x0, y0), x1 - x0, y1 - y0, boxstyle="round,pad=0,rounding_size=0.04",
-                                    fc=MODULE_FILL[k % 3], ec="#a0a0a0", lw=0.6, zorder=0))
-        ax.text(x0 + 0.015, y1 + 0.008, name, fontsize=6, color="#555555", ha="left", va="bottom")
+    sx = w / (max(xs) - min(xs)); sy = h / (max(ys) - min(ys))
+    P = {g: (x0 + (x - min(xs)) * sx, y0 + (y - min(ys)) * sy) for g, (x, y) in pos.items()}
+    out = []
+    for g, (x, y) in P.items():
+        out.append(f"\\node[gene] ({g}) at ({x:.3f},{y:.3f}) {{{lab.get(g, g)}}};")
     pairs = {(s, t) for s, t, _ in spec["edges"]}
     for s, t, sign in spec["edges"]:
-        color = ACT if sign > 0 else REP
-        style = "-|>,head_length=3.0,head_width=1.7" if sign > 0 else "|-|,widthA=0,widthB=2.6"
-        if s == t:      # loop above the node's right shoulder, ending on the node
-            x, y = pos[s]; w = width[s]
-            cx, cy, r = x + w / 2 - 0.02, y + NODE_H / 2 + 0.028, 0.03
-            ang = np.radians(np.linspace(215, -75, 40))
-            pts = np.c_[cx + r * np.cos(ang), cy + r * np.sin(ang)]
-            ax.add_patch(FancyArrowPatch(path=MPath(pts), arrowstyle=style, color=color, lw=0.6,
-                                         mutation_scale=1, zorder=2))
-            continue
-        rad = 0.2 if (t, s) in pairs else 0.0
-        ax.add_patch(FancyArrowPatch(pos[s], pos[t], connectionstyle=f"arc3,rad={rad}", arrowstyle=style,
-                                     color=color, lw=0.6, mutation_scale=1, patchA=nodes[s], patchB=nodes[t],
-                                     shrinkA=0.5, shrinkB=1.0, zorder=1))
-    ax.annotate("", (xmax - 0.30, ymin - 0.05), (xmax - 0.38, ymin - 0.05),
-                arrowprops=dict(arrowstyle="-|>,head_length=3.0,head_width=1.7", color=ACT, lw=0.6,
-                                mutation_scale=1))
-    ax.text(xmax - 0.29, ymin - 0.05, "activation", fontsize=5.6, va="center", color=ACT)
-    ax.annotate("", (xmax - 0.30, ymin - 0.12), (xmax - 0.38, ymin - 0.12),
-                arrowprops=dict(arrowstyle="|-|,widthA=0,widthB=2.6", color=REP, lw=0.6, mutation_scale=1))
-    ax.text(xmax - 0.29, ymin - 0.12, "repression", fontsize=5.6, va="center", color=REP)
+        style = "act" if sign > 0 else "rep"
+        if s == t:
+            out.append(f"\\draw[{style}] ({s}) to[loop above, out=60, in=120, looseness=6, min distance=2.6mm] ({s});")
+        else:
+            bend = "bend left=16" if (t, s) in pairs else ""
+            out.append(f"\\draw[{style}] ({s}) to[{bend}] ({t});")
+    # edge legend, bottom right of the box
+    lx, ly = x0 + w - 2.1, y0 - 0.55
+    out.append(f"\\draw[act] ({lx:.2f},{ly:.2f}) -- ++(0.45,0) node[right, legend] {{activation}};")
+    out.append(f"\\draw[rep] ({lx + 0:.2f},{ly - 0.32:.2f}) -- ++(0.45,0) node[right, legend, text=rep] {{repression}};")
+    return "\n".join(out)
 
 
-# --------------------------------------------------------------------------- panel B
-def recall_panel(ax, name, spec, results):
+# --------------------------------------------------------------------------- panel B (pgfplots)
+def recall_values(name, spec, results):
     calls = pd.read_csv(results / "size_sweep" / f"{name}_calls.csv")
     whole = json.load(open(results / "failure_v2" / "all" / "tol_0.1" / "summary.json"))[name]["recall_all"]
     groups, vals = [], []
     for n, mod in zip(spec["module_sizes"], spec["module_names"]):
         g = calls[calls.n == n]
-        groups.append(mod.replace(" SCC", "\nSCC"))
+        groups.append(mod.replace(" SCC", r"\\SCC"))
         vals.append([g[c].sum() / g.m.sum() for c in ("found_raw", "found_gnn", "found_random")])
-    groups.append("whole\nnetwork")
+    groups.append(r"whole\\network")
     vals.append([whole[m][0] for m in ("raw", "gnn", "gnn_random")])
-    x = np.arange(len(groups)); w = 0.26
-    for k, (lab, c, h) in enumerate([("pure GNN", C_PURE, None), ("GNN + Newton", C_GNN, None),
-                                     ("random starts, same Newton budget", C_RAND, "////")]):
-        v = [row[k] for row in vals]
-        ax.bar(x + (k - 1) * w, v, w * 0.92, color=c, hatch=h, edgecolor="white", lw=0, label=lab)
-        for xi, vi in zip(x + (k - 1) * w, v):
-            if vi < 0.02:
-                ax.text(xi, 0.015, "≈0", ha="center", va="bottom", fontsize=5, color="#555555")
-    ax.set_xticks(x, groups, fontsize=6)
-    ax.set_ylim(0, 1.05); ax.set_ylabel("share of true fixed points found", fontsize=6.5)
-    ax.yaxis.grid(True, color="#e6e6e6", lw=0.5); ax.set_axisbelow(True)
-    ax.tick_params(labelsize=6)
-    ax.legend(fontsize=5.6, frameon=False, loc="lower left", bbox_to_anchor=(-0.02, 1.0), ncol=1,
-              handlelength=1.4)
+    return groups, np.array(vals)
+
+
+def pgf_bars(groups, vals, x_right, y_top, w, h):
+    n = len(groups)
+    coords = lambda k: " ".join(f"({i},{vals[i, k]:.4f})" for i in range(n))
+    zeros = "\n".join(f"\\node[font=\\sansmath\\fontsize{{5.5}}{{6}}\\selectfont, text=black!65, anchor=south] "
+                      f"at (axis cs:{i + (k - 1) * 0.27:.2f},0.01) {{$\\approx$0}};"
+                      for i in range(n) for k in range(3) if vals[i, k] < 0.02)
+    return rf"""\begin{{axis}}[at={{({x_right:.3f}cm,{y_top:.3f}cm)}}, anchor=north east, width={w}cm, height={h}cm,
+  scale only axis, ybar=0pt, bar width=0.25, ymin=0, ymax=1, xmin=-0.55, xmax={n - 0.45},
+  xtick={{0,...,{n - 1}}}, xticklabels={{{",".join("{" + g + "}" for g in groups)}}},
+  xticklabel style={{align=center, font=\fontsize{{6.4}}{{7.2}}\selectfont}},
+  yticklabel style={{font=\sansmath\fontsize{{6.4}}{{7}}\selectfont, /pgf/number format/.cd, fixed, fixed zerofill, precision=1}}, ytick={{0,0.2,...,1}},
+  ylabel={{share of true fixed points found}}, ylabel style={{font=\fontsize{{6.6}}{{7}}\selectfont}},
+  axis x line*=bottom, axis y line*=left, major tick length=2pt, tick style={{black!70}},
+  ymajorgrids, grid style={{black!10, line width=0.3pt}}, axis line style={{black!70, line width=0.4pt}},
+  legend style={{at={{(0,1.03)}}, anchor=south west, draw=none, fill=none, font=\fontsize{{6.3}}{{7}}\selectfont,
+                legend cell align=left, row sep=-1pt}},
+  legend image code/.code={{\fill[#1] (0cm,-0.08cm) rectangle (0.32cm,0.12cm);}}]
+\addplot[fill=pure, draw=none] coordinates {{{coords(0)}}};
+\addplot[fill=gnn, draw=none] coordinates {{{coords(1)}}};
+\addplot[fill=rand, draw=none, postaction={{pattern=north east lines, pattern color=white}}] coordinates {{{coords(2)}}};
+\legend{{pure GNN, GNN + Newton, random starts{{,}} same Newton budget}}
+{zeros}
+\end{{axis}}"""
 
 
 # --------------------------------------------------------------------------- portrait geometry
 def find_boxes(pdf):
-    """(body box, legend box) in PDF points, from the whitespace bands of a 72-dpi rendering."""
+    """(page size, body box, legend box) in PDF points, from the whitespace bands of a 72-dpi rendering."""
     png = Path(str(pdf) + ".72")
     subprocess.run(["pdftocairo", "-png", "-r", "72", "-singlefile", str(pdf), str(png)], check=True)
     img = plt.imread(str(png) + ".png")[..., :3]
@@ -180,68 +160,85 @@ def find_boxes(pdf):
     leg_cols = np.where(dark[legend_top:].any(0))[0]
     body = (cols[0] - 2, H - body_bottom - 2, cols[-1] + 2, H - top + 2)
     legend = (leg_cols[0] - 2, H - rows[-1] - 2, leg_cols[-1] + 2, H - legend_top + 2)
-    return body, legend
+    return (W, H), body, legend
 
 
-def clipped(pdf, box):
-    page = PdfWriter(clone_from=str(pdf)).pages[0]
-    x0, y0, x1, y1 = box
-    data = (f"q {x0} {y0} {x1 - x0} {y1 - y0} re W n\n".encode() + page.get_contents().get_data() + b"\nQ")
-    s = DecodedStreamObject(); s.set_data(data)
-    page.replace_contents(s)
-    return page
+def graphic(path, page, box, width_cm):
+    W, H = page; x0, y0, x1, y1 = box
+    return (f"\\includegraphics[width={width_cm:.3f}cm, trim={x0}bp {y0}bp {W - x1}bp {H - y1}bp, clip]"
+            f"{{{path}}}")
 
 
 # --------------------------------------------------------------------------- compose
+PREAMBLE = r"""\documentclass[border=1pt]{standalone}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{sansmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, patterns}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{pure}{HTML}{9ec9f5}
+\definecolor{gnn}{HTML}{2a7de1}
+\definecolor{rand}{HTML}{c8c8c8}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{act}{HTML}{%s}
+\definecolor{rep}{HTML}{%s}
+\tikzset{
+  gene/.style={draw=black!80, fill=white, rounded corners=1.8pt, line width=0.45pt, inner xsep=2.2pt,
+               inner ysep=1.6pt, font=\sansmath\fontsize{6.4}{7}\selectfont},
+  act/.style={draw=act, line width=0.45pt, -{Stealth[length=1.55mm, width=1.15mm]}, shorten >=0.6pt, shorten <=0.4pt},
+  rep/.style={draw=rep, line width=0.45pt, -{Bar[width=1.9mm, line width=0.6pt]}, shorten >=0.9pt, shorten <=0.4pt},
+  legend/.style={font=\fontsize{6.3}{7}\selectfont, inner sep=1.5pt},
+  letter/.style={font=\bfseries\fontsize{10}{11}\selectfont, anchor=north west, inner sep=0},
+  rowtitle/.style={font=\fontsize{7.5}{8}\selectfont, anchor=west, inner sep=0, text=black!80},
+}
+""" % (ACT, REP)
+
+
 def compose(name, spec, results, out):
+    parts = out / "parts"; parts.mkdir(parents=True, exist_ok=True)
+    rel = lambda p: os.path.relpath(p, out)
+    top_h, row_h, gap = 6.0, 5.6, 0.75          # cm
+    net_w, bar_w = 10.4, 6.6
+    groups, vals = recall_values(name, spec, results)
     port = []
     for sub, label in spec["portraits"]:
         pdf = next((results / "phase_portraits_v2" / name / sub).glob("*/fig_phase_portrait.pdf"))
         port.append((pdf, label) + find_boxes(pdf))
-    # every portrait at the same height; width follows
-    row_h, gap, top_h, letter = 170.0, 16.0, 150.0, 10.0
-    scales = [row_h / (b[3] - b[1]) for _, _, b, _ in port]
-    scales = [min(s, WIDTH / (b[2] - b[0])) for s, (_, _, b, _) in zip(scales, port)]
-    lpdf, _, _, lbox = port[spec["legend_from"]]
-    lscale = scales[spec["legend_from"]]
-    leg_h = (lbox[3] - lbox[1]) * lscale
-    H = letter + top_h + sum(gap + (b[3] - b[1]) * s for (_, _, b, _), s in zip(port, scales)) + 6 + leg_h + 4
-
-    fig = plt.figure(figsize=(WIDTH * PT, H * PT))
-    fy = lambda y: 1 - y / H                       # y from the top, in points, to figure fraction
-    axA = fig.add_axes([0.02, fy(letter + top_h), 0.60, top_h / H])
-    draw_network(axA, spec)
-    axB = fig.add_axes([0.68, fy(letter + top_h - 24), 0.31, (top_h - 66) / H])
-    recall_panel(axB, name, spec, results)
-    fig.text(0.0, fy(2), "A", fontsize=10, weight="bold", va="top")
-    fig.text(0.63, fy(2), "B", fontsize=10, weight="bold", va="top")
-    places, y = [], letter + top_h
-    for k, ((pdf, label, b, _), s) in enumerate(zip(port, scales)):
-        y += gap
-        h = (b[3] - b[1]) * s
-        x = (WIDTH - (b[2] - b[0]) * s) / 2
-        fig.text(0.0, fy(y - gap + 3), "CD"[k], fontsize=10, weight="bold", va="top")
-        fig.text(0.035, fy(y - gap + 4.5), label, fontsize=7, va="top", color="#333333")
-        places.append((pdf, b, s, x, H - y - h))
-        y += h
-    lx = (WIDTH - (lbox[2] - lbox[0]) * lscale) / 2
-    places.append((lpdf, lbox, lscale, lx, H - y - 6 - leg_h))
-    base = out / f"_{name}_base.pdf"
-    fig.savefig(base); plt.close(fig)
-
-    writer = PdfWriter()
-    page = writer.add_page(PdfReader(str(base)).pages[0])
-    for pdf, box, s, x, ybot in places:
-        src = clipped(pdf, box)
-        t = Transformation().translate(-box[0], -box[1]).scale(s, s).translate(x, ybot)
-        page.merge_transformed_page(src, t)
+    tex = [PREAMBLE, r"\begin{document}", r"\begin{tikzpicture}[x=1cm, y=1cm]",
+           ]
+    # top row: A (network) and B (bars)
+    tex.append(r"\node[letter] at (0,0) {A};")
+    tex.append(tikz_network(spec, 0.75, -top_h + 0.75, net_w - 1.6, top_h - 1.35))
+    tex.append(f"\\node[letter] at ({WIDTH - bar_w - 0.2},0) {{B}};")
+    tex.append(pgf_bars(groups, vals, WIDTH - 0.05, -1.25, bar_w - 1.3, top_h - 2.35))
+    y = -top_h - 0.35
+    for k, (pdf, label, page, body, _) in enumerate(port):
+        bw, bh = body[2] - body[0], body[3] - body[1]
+        wcm = min(WIDTH, row_h * bw / bh); hcm = wcm * bh / bw
+        tex.append(f"\\node[letter] at (0,{y:.3f}) {{{'CD'[k]}}};")
+        tex.append(f"\\node[rowtitle] at (0.6,{y - 0.17:.3f}) {{{label}}};")
+        tex.append(f"\\node[anchor=north, inner sep=0] at ({WIDTH / 2:.3f},{y - 0.45:.3f}) "
+                   f"{{{graphic(rel(pdf), page, body, wcm)}}};")
+        y -= 0.45 + hcm + gap - 0.3
+    pdf, _, page, body, legend = port[spec["legend_from"]]
+    scale = min(WIDTH, row_h * (body[2] - body[0]) / (body[3] - body[1])) / (body[2] - body[0])
+    tex.append(f"\\node[anchor=north, inner sep=0] at ({WIDTH / 2:.3f},{y + 0.15:.3f}) "
+               f"{{{graphic(rel(pdf), page, legend, (legend[2] - legend[0]) * scale)}}};")
+    tex.append(f"\\path (0,0.05) -- ({WIDTH},{y - 0.3:.3f});")
+    tex += [r"\end{tikzpicture}", r"\end{document}", ""]
+    src = out / f"fig_bio_{name}.tex"
+    src.write_text("\n".join(tex))
+    r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", src.name], cwd=out,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(r.stdout[-3000:])
+    for ext in (".aux", ".log"):
+        (out / f"fig_bio_{name}{ext}").unlink(missing_ok=True)
     target = out / f"fig_bio_{name}.pdf"
-    with open(target, "wb") as f:
-        writer.write(f)
-    base.unlink()
     subprocess.run(["pdftocairo", "-png", "-r", "300", "-singlefile", str(target), str(target.with_suffix(""))],
                    check=True)
-    print(f"wrote {target} and .png ({WIDTH / 72 * 2.54:.1f} x {H / 72 * 2.54:.1f} cm)")
+    print(f"wrote {target}, .png and .tex")
 
 
 def main():
@@ -253,7 +250,7 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     for name, spec in NETWORKS.items():
         if a.only in (None, name):
-            compose(name, spec, a.results, a.out)
+            compose(name, spec, a.results.resolve(), a.out.resolve())
 
 
 if __name__ == "__main__":
