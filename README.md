@@ -16,8 +16,7 @@ means copying these files over it. Nothing here changes any existing CoFix-GRN c
 | `validation/scripts/failure.py` | Which fixed points the GNN misses, by stability class, size and spectrum. |
 | `validation/scripts/size_sweep.py` | Recall against SCC size on random and biological SCCs. |
 | `jobs/failure.sh` | Runs the SCC phase portraits, the failure analysis and the size sweep. |
-| `validation/scripts/whole_portraits.py`, `jobs/whole_portraits.sh` | Whole-network phase portraits in a marker-gene plane, stable states labelled by phenotype. |
-| `validation/scripts/compose_figures.py` | Builds the per-network paper figures (TikZ) from `results/`. |
+| `validation/scripts/compose_figures.py` | Builds the single 3 x 4 paper figure (TikZ) from `results/`. |
 | `results/` | Outputs of the Gilbreth runs. |
 | `paper/` | Draft text of the biological validation and the composed figures. |
 | `validation/PARAMETERS.md` | Why RACIPE for ground-truth parameters. |

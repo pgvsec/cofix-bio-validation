@@ -1,0 +1,196 @@
+\documentclass[border=1pt]{standalone}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{sansmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, patterns}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{pure}{HTML}{9ec9f5}
+\definecolor{gnn}{HTML}{2a7de1}
+\definecolor{rand}{HTML}{c8c8c8}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{act}{HTML}{3a3a3a}
+\definecolor{rep}{HTML}{d0453c}
+\tikzset{
+  gene/.style={draw=black!80, fill=white, rounded corners=1.5pt, line width=0.4pt, inner xsep=1.6pt,
+               inner ysep=1.2pt, font=\sansmath\fontsize{5.4}{6}\selectfont},
+  act/.style={draw=act, line width=0.45pt, -{Stealth[length=1.55mm, width=1.15mm]}, shorten >=0.6pt, shorten <=0.4pt},
+  rep/.style={draw=rep, line width=0.45pt, -{Bar[width=1.9mm, line width=0.6pt]}, shorten >=0.9pt, shorten <=0.4pt},
+  legend/.style={font=\fontsize{6.3}{7}\selectfont, inner sep=1.5pt},
+  letter/.style={font=\bfseries\fontsize{10}{11}\selectfont, anchor=north west, inner sep=0},
+  rowtitle/.style={font=\fontsize{7.5}{8}\selectfont, anchor=west, inner sep=0, text=black!80},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+\fill[pure] (0.00,-0.21) rectangle ++(0.34,0.18);
+\node[legend, anchor=west] at (0.38,-0.12) {pure GNN};
+\fill[gnn] (1.63,-0.21) rectangle ++(0.34,0.18);
+\node[legend, anchor=west] at (2.01,-0.12) {GNN + Newton};
+\fill[rand, postaction={pattern=north east lines, pattern color=white}] (3.80,-0.21) rectangle ++(0.34,0.18);
+\node[legend, anchor=west] at (4.18,-0.12) {random starts, same Newton budget};
+\draw[act] (13.55,-0.12) -- ++(0.42,0) node[right, legend] {activation};
+\draw[rep] (15.70,-0.12) -- ++(0.42,0) node[right, legend, text=rep] {repression};
+\node[rowtitle, font=\bfseries\fontsize{8}{9}\selectfont] at (0,-0.650) {Myeloid differentiation network};
+\node[letter] at (0,-0.950) {A};
+\node[gene] (Fog1) at (1.700,-1.450) {FOG-1};
+\node[gene] (Gata2) at (3.117,-1.450) {GATA-2};
+\node[gene] (Gata1) at (1.117,-2.568) {GATA-1};
+\node[gene] (Pu1) at (3.117,-2.568) {PU.1};
+\node[gene] (Fli1) at (0.450,-3.617) {Fli-1};
+\node[gene] (SCL) at (1.575,-3.617) {SCL};
+\node[gene] (EKLF) at (1.033,-4.700) {EKLF};
+\node[gene] (Cebpa) at (3.117,-4.700) {C/EBP$\alpha$};
+\node[gene] (EgrNab) at (4.617,-2.568) {EgrNab};
+\node[gene] (cJun) at (5.533,-3.617) {c-Jun};
+\node[gene] (Gfi1) at (4.617,-4.700) {Gfi-1};
+\draw[act] (Cebpa) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (Cebpa);
+\draw[rep] (Fog1) to[] (Cebpa);
+\draw[rep] (Gata1) to[] (Cebpa);
+\draw[rep] (SCL) to[] (Cebpa);
+\draw[rep] (Fli1) to[bend left=16] (EKLF);
+\draw[act] (Gata1) to[] (EKLF);
+\draw[rep] (Gfi1) to[bend left=16] (EgrNab);
+\draw[act] (Pu1) to[] (EgrNab);
+\draw[act] (cJun) to[] (EgrNab);
+\draw[rep] (EKLF) to[bend left=16] (Fli1);
+\draw[act] (Gata1) to[bend left=16] (Fli1);
+\draw[act] (Gata1) to[] (Fog1);
+\draw[act] (Fli1) to[bend left=16] (Gata1);
+\draw[act] (Gata1) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (Gata1);
+\draw[act] (Gata2) to[bend left=16] (Gata1);
+\draw[rep] (Pu1) to[bend left=16] (Gata1);
+\draw[rep] (Fog1) to[] (Gata2);
+\draw[rep] (Gata1) to[bend left=16] (Gata2);
+\draw[act] (Gata2) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (Gata2);
+\draw[rep] (Pu1) to[bend left=16] (Gata2);
+\draw[act] (Cebpa) to[] (Gfi1);
+\draw[rep] (EgrNab) to[bend left=16] (Gfi1);
+\draw[act] (Cebpa) to[] (Pu1);
+\draw[rep] (Gata1) to[bend left=16] (Pu1);
+\draw[rep] (Gata2) to[bend left=16] (Pu1);
+\draw[act] (Pu1) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (Pu1);
+\draw[act] (Gata1) to[] (SCL);
+\draw[rep] (Pu1) to[] (SCL);
+\draw[rep] (Gfi1) to[] (cJun);
+\draw[act] (Pu1) to[] (cJun);
+\node[letter] at (5.933,-0.950) {B};
+\begin{axis}[at={(6.883cm,-1.100cm)}, anchor=north west, width=4.733333333333333cm, height=2.7cm,
+  scale only axis, ymin=0, ymax=1.02, xmin=-0.3, xmax=5.3, xtick={0,...,5},
+  xticklabels={{1},{2--3},{4--5},{6--7},{8--16},{$>$16}},
+  xticklabel style={font=\sansmath\fontsize{6}{7}\selectfont},
+  yticklabel style={font=\sansmath\fontsize{6}{7}\selectfont, /pgf/number format/.cd, fixed, fixed zerofill, precision=1},
+  ytick={0,0.2,...,1}, xlabel={true fixed points per SCC call}, ylabel={share found},
+  label style={font=\fontsize{6.4}{7}\selectfont}, xlabel style={yshift=2pt}, ylabel style={yshift=-3pt},
+  axis x line*=bottom, axis y line*=left, major tick length=2pt, tick style={black!70},
+  ymajorgrids, grid style={black!10, line width=0.3pt}, axis line style={black!70, line width=0.4pt}]
+\addplot[pure, line width=1pt, mark=*, mark size=1.1pt] coordinates {(0,0.9210) (1,0.6309) (2,0.0018) (3,0.0000) (4,0.0003) (5,0.0000)};
+\addplot[gnn, line width=1pt, mark=*, mark size=1.1pt] coordinates {(0,0.9959) (1,0.8826) (2,0.4554) (3,0.3798) (4,0.2729) (5,0.1853)};
+\addplot[rand!80!black, line width=1pt, dashed, mark=*, mark size=1.1pt, mark options={solid}] coordinates {(0,0.9017) (1,0.4926) (2,0.1685) (3,0.1374) (4,0.1221) (5,0.0713)};
+\end{axis}
+\node[letter] at (11.867,-0.950) {C};
+\begin{axis}[at={(17.750cm,-1.100cm)}, anchor=north east, width=4.783333333333333cm, height=2.7cm,
+  scale only axis, ybar=0pt, bar width=0.25, ymin=0, ymax=1, xmin=-0.55, xmax=2.55,
+  xtick={0,...,2}, xticklabels={{8-gene\\SCC},{3-gene\\SCC},{whole\\network}},
+  xticklabel style={align=center, font=\fontsize{6}{6.8}\selectfont},
+  yticklabel style={font=\sansmath\fontsize{6}{7}\selectfont, /pgf/number format/.cd, fixed, fixed zerofill, precision=1}, ytick={0,0.2,...,1},
+  ylabel={share found}, ylabel style={font=\fontsize{6.4}{7}\selectfont, yshift=-3pt},
+  axis x line*=bottom, axis y line*=left, major tick length=2pt, tick style={black!70},
+  ymajorgrids, grid style={black!10, line width=0.3pt}, axis line style={black!70, line width=0.4pt},
+]
+\addplot[fill=pure, draw=none] coordinates {(0,0.0007) (1,0.9165) (2,0.0006)};
+\addplot[fill=gnn, draw=none] coordinates {(0,0.4129) (1,0.9946) (2,0.4167)};
+\addplot[fill=rand, draw=none, postaction={pattern=north east lines, pattern color=white}] coordinates {(0,0.1512) (1,0.7971) (2,0.1339)};
+\node[font=\sansmath\fontsize{5.5}{6}\selectfont, text=black!65, anchor=south] at (axis cs:-0.27,0.01) {$\approx$0};
+\node[font=\sansmath\fontsize{5.5}{6}\selectfont, text=black!65, anchor=south] at (axis cs:1.73,0.01) {$\approx$0};
+\end{axis}
+\node[letter] at (0,-5.250) {D};
+\node[anchor=north, inner sep=0] at (9.000,-5.300) {\includegraphics[width=14.304cm, trim=56bp 42bp 7bp 31bp, clip]{../../results/phase_portraits_v2/krumsiek2011/scc8/success/krumsiek2011_8gene_success_case125/fig_phase_portrait.pdf}};
+\node[rowtitle, font=\bfseries\fontsize{8}{9}\selectfont] at (0,-11.400) {Colorectal tumorigenesis network};
+\node[letter] at (0,-11.700) {E};
+\node[gene] (CDX2) at (0.450,-13.075) {CDX2};
+\node[gene] (SMARCA4) at (0.450,-14.200) {SMARCA4};
+\node[gene] (MYC) at (1.256,-13.637) {MYC};
+\node[gene] (NFIA) at (2.000,-12.887) {NFIA};
+\node[gene] (SREBF1) at (2.806,-12.887) {SREBF1};
+\node[gene] (YY1) at (2.806,-14.044) {YY1};
+\node[gene] (KLF6) at (0.450,-15.450) {KLF6};
+\node[gene] (BHLHE40) at (1.380,-15.450) {BHLHE40};
+\node[gene] (FOSL2) at (3.984,-15.325) {FOSL2};
+\node[gene] (KLF5) at (4.727,-14.512) {KLF5};
+\node[gene] (RELB) at (5.533,-15.075) {RELB};
+\node[gene] (JUN) at (4.727,-13.262) {JUN};
+\node[gene] (FOXO3) at (5.533,-13.825) {FOXO3};
+\node[gene] (DDIT3) at (4.046,-12.700) {DDIT3};
+\node[gene] (NFIL3) at (4.913,-12.200) {NFIL3};
+\draw[act] (BHLHE40) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (BHLHE40);
+\draw[act] (KLF6) to[] (BHLHE40);
+\draw[act] (CDX2) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (CDX2);
+\draw[act] (MYC) to[bend left=16] (CDX2);
+\draw[act] (DDIT3) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (DDIT3);
+\draw[act] (JUN) to[bend left=16] (DDIT3);
+\draw[act] (KLF5) to[] (DDIT3);
+\draw[act] (BHLHE40) to[] (FOSL2);
+\draw[act] (KLF5) to[bend left=16] (FOSL2);
+\draw[rep] (MYC) to[] (FOSL2);
+\draw[act] (FOXO3) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (FOXO3);
+\draw[act] (JUN) to[bend left=16] (FOXO3);
+\draw[act] (DDIT3) to[bend left=16] (JUN);
+\draw[act] (FOXO3) to[bend left=16] (JUN);
+\draw[act] (KLF5) to[bend left=16] (JUN);
+\draw[act] (NFIL3) to[bend left=16] (JUN);
+\draw[rep] (YY1) to[] (JUN);
+\draw[act] (FOSL2) to[bend left=16] (KLF5);
+\draw[act] (FOXO3) to[] (KLF5);
+\draw[act] (JUN) to[bend left=16] (KLF5);
+\draw[act] (RELB) to[bend left=16] (KLF5);
+\draw[rep] (YY1) to[] (KLF5);
+\draw[act] (KLF6) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (KLF6);
+\draw[act] (CDX2) to[bend left=16] (MYC);
+\draw[act] (SMARCA4) to[bend left=16] (MYC);
+\draw[act] (MYC) to[] (NFIA);
+\draw[act] (DDIT3) to[] (NFIL3);
+\draw[act] (JUN) to[bend left=16] (NFIL3);
+\draw[act] (KLF5) to[bend left=16] (RELB);
+\draw[act] (RELB) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (RELB);
+\draw[act] (MYC) to[bend left=16] (SMARCA4);
+\draw[act] (NFIA) to[] (SREBF1);
+\draw[act] (YY1) to[bend left=16] (SREBF1);
+\draw[act] (MYC) to[] (YY1);
+\draw[act] (SREBF1) to[bend left=16] (YY1);
+\draw[act] (YY1) to[loop above, out=60, in=120, looseness=6, min distance=2.0mm] (YY1);
+\node[letter] at (5.933,-11.700) {F};
+\begin{axis}[at={(6.883cm,-11.850cm)}, anchor=north west, width=4.733333333333333cm, height=2.7cm,
+  scale only axis, ymin=0, ymax=1.02, xmin=-0.3, xmax=5.3, xtick={0,...,5},
+  xticklabels={{1},{2--3},{4--5},{6--7},{8--16},{$>$16}},
+  xticklabel style={font=\sansmath\fontsize{6}{7}\selectfont},
+  yticklabel style={font=\sansmath\fontsize{6}{7}\selectfont, /pgf/number format/.cd, fixed, fixed zerofill, precision=1},
+  ytick={0,0.2,...,1}, xlabel={true fixed points per SCC call}, ylabel={share found},
+  label style={font=\fontsize{6.4}{7}\selectfont}, xlabel style={yshift=2pt}, ylabel style={yshift=-3pt},
+  axis x line*=bottom, axis y line*=left, major tick length=2pt, tick style={black!70},
+  ymajorgrids, grid style={black!10, line width=0.3pt}, axis line style={black!70, line width=0.4pt}]
+\addplot[pure, line width=1pt, mark=*, mark size=1.1pt] coordinates {(0,0.4093) (1,0.3662) (2,0.1110) (3,0.0743) (4,0.0524) (5,0.0325)};
+\addplot[gnn, line width=1pt, mark=*, mark size=1.1pt] coordinates {(0,0.9985) (1,0.8547) (2,0.6519) (3,0.5124) (4,0.3851) (5,0.2401)};
+\addplot[rand!80!black, line width=1pt, dashed, mark=*, mark size=1.1pt, mark options={solid}] coordinates {(0,0.8776) (1,0.5322) (2,0.3735) (3,0.2972) (4,0.2307) (5,0.1620)};
+\end{axis}
+\node[letter] at (11.867,-11.700) {G};
+\begin{axis}[at={(17.750cm,-11.850cm)}, anchor=north east, width=4.783333333333333cm, height=2.7cm,
+  scale only axis, ybar=0pt, bar width=0.25, ymin=0, ymax=1, xmin=-0.55, xmax=3.55,
+  xtick={0,...,3}, xticklabels={{3-gene\\SCC},{2-gene\\SCC},{7-gene\\SCC},{whole\\network}},
+  xticklabel style={align=center, font=\fontsize{6}{6.8}\selectfont},
+  yticklabel style={font=\sansmath\fontsize{6}{7}\selectfont, /pgf/number format/.cd, fixed, fixed zerofill, precision=1}, ytick={0,0.2,...,1},
+  ylabel={share found}, ylabel style={font=\fontsize{6.4}{7}\selectfont, yshift=-3pt},
+  axis x line*=bottom, axis y line*=left, major tick length=2pt, tick style={black!70},
+  ymajorgrids, grid style={black!10, line width=0.3pt}, axis line style={black!70, line width=0.4pt},
+]
+\addplot[fill=pure, draw=none] coordinates {(0,0.7012) (1,0.9187) (2,0.0634) (3,0.0355)};
+\addplot[fill=gnn, draw=none] coordinates {(0,0.9520) (1,0.9890) (2,0.5625) (3,0.5236)};
+\addplot[fill=rand, draw=none, postaction={pattern=north east lines, pattern color=white}] coordinates {(0,0.5744) (1,0.7074) (2,0.3602) (3,0.1470)};
+
+\end{axis}
+\node[letter] at (0,-16.000) {H};
+\node[anchor=north, inner sep=0] at (9.000,-16.050) {\includegraphics[width=14.149cm, trim=5bp 54bp 6bp 5bp, clip]{../../results/phase_portraits_v2/shin2025/pair/success/shin2025_SREBF1-YY1_success_case28/fig_phase_portrait.pdf}};
+\node[anchor=north, inner sep=0] at (8.900,-21.850) {\includegraphics[width=10.867cm, trim=84bp 10bp 75bp 260bp, clip]{../../results/phase_portraits_v2/shin2025/pair/success/shin2025_SREBF1-YY1_success_case28/fig_phase_portrait.pdf}};
+\path (0,0.1) -- (17.8,-22.550);
+\end{tikzpicture}
+\end{document}

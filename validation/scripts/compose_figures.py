@@ -4,8 +4,8 @@
 
 Per network, row 1: the network (TikZ, functional signed edges) | share of fixed points found against the
 number of true fixed points per SCC call (pgfplots lines) | share found per SCC and for the whole network
-(pgfplots bars); row 2: the whole-network phase portrait of the success case (ground truth | pure GNN |
-GNN + 15 Newton steps), from validation/scripts/whole_portraits.py (fig_panels.pdf, fig_legend.pdf).
+(pgfplots bars); row 2: the SCC phase portrait of the success case (ground truth | pure GNN | GNN + 15 Newton
+steps) from validation/scripts/phase_portraits.py: myeloid 8-gene SCC, colorectal SREBF1-YY1 SCC.
 Writes <out>/fig_bio.{tex,pdf,png}. Needs pandas, pypdf, pdflatex (TikZ, pgfplots, standalone, helvet,
 sansmath) and pdftocairo.
 """
@@ -49,7 +49,7 @@ NETWORKS = {
         "module_names": ["8-gene SCC", "3-gene SCC"],
         "module_sizes": [8, 3],
         "short": "Myeloid differentiation network",
-        "portrait": "whole_portraits/krumsiek2011/matched/success",
+        "portrait": "phase_portraits_v2/krumsiek2011/scc8/success",
         "legend_from": 0,
     },
     "shin2025": {
@@ -75,7 +75,8 @@ NETWORKS = {
         "module_names": ["3-gene SCC", "2-gene SCC", "7-gene SCC"],
         "module_sizes": [3, 2, 7],
         "short": "Colorectal tumorigenesis network",
-        "portrait": "whole_portraits/shin2025/matched/success",
+        "portrait": "phase_portraits_v2/shin2025/pair/success",
+        "legend_here": True,
         "legend_from": 0,
     },
 }
@@ -232,9 +233,9 @@ PREAMBLE = r"""\documentclass[border=1pt]{standalone}
 
 
 def portrait_of(results, sub):
-    found = sorted((results / sub).glob("*/fig_panels.pdf"))
+    found = sorted((results / sub).glob("*/fig_phase_portrait.pdf"))
     if not found:
-        sys.exit(f"no portrait in {results / sub} (run jobs/whole_portraits.sh)")
+        sys.exit(f"no portrait in {results / sub} (run jobs/failure.sh)")
     return found[0]
 
 
@@ -252,7 +253,7 @@ def method_legend(x, y):
 
 def compose(results, out, names):
     rel = lambda p: os.path.relpath(p, out)
-    row1, row2_h, head, gap = 4.25, 4.9, 0.55, 0.35          # cm
+    row1, row2_h, head, gap = 4.0, 5.5, 0.5, 0.3          # cm
     col = WIDTH / 3
     tex = [PREAMBLE, r"\begin{document}", r"\begin{tikzpicture}[x=1cm, y=1cm]"]
     y = 0.0
@@ -277,21 +278,20 @@ def compose(results, out, names):
         tex.append(f"\\node[letter] at ({2 * col:.3f},{top:.3f}) {{{next(letters)}}};")
         tex.append(pgf_bars(groups, bv, WIDTH - 0.05, top - 0.15, col - 1.15, row1 - 1.3))
         y = top - row1 - gap
-        # row 2: whole-network portrait (ground truth | pure GNN | GNN + Newton), success case
+        # row 2: the SCC phase portrait of the success case (ground truth | pure GNN | GNN + Newton)
         pdf = portrait_of(results, spec["portrait"])
-        panels, legend = pdf.with_name("fig_panels.pdf"), pdf.with_name("fig_legend.pdf")
-        box = PdfReader(str(panels)).pages[0].mediabox
-        bw, bh = float(box.width), float(box.height)
+        page, body, legend = find_boxes(pdf)
+        bw, bh = body[2] - body[0], body[3] - body[1]
         wcm = min(WIDTH - 0.1, row2_h * bw / bh); hcm = wcm * bh / bw
         tex.append(f"\\node[letter] at (0,{y:.3f}) {{{next(letters)}}};")
         tex.append(f"\\node[anchor=north, inner sep=0] at ({WIDTH / 2 + 0.1:.3f},{y - 0.05:.3f}) "
-                   f"{{\\includegraphics[width={wcm:.3f}cm]{{{rel(panels)}}}}};")
+                   f"{{{graphic(rel(pdf), page, body, wcm)}}};")
         y -= hcm + gap + 0.15
-        legend_src = (legend, wcm / bw)
-    legend, scale = legend_src
-    lw = float(PdfReader(str(legend)).pages[0].mediabox.width) * scale
-    tex.append(f"\\node[anchor=north, inner sep=0] at ({WIDTH / 2:.3f},{y + 0.05:.3f}) "
-               f"{{\\includegraphics[width={lw:.3f}cm]{{{rel(legend)}}}}};")
+        if spec.get("legend_here"):
+            legend_src = (pdf, page, legend, wcm / bw)
+    pdf, page, legend, scale = legend_src
+    tex.append(f"\\node[anchor=north, inner sep=0] at ({WIDTH / 2:.3f},{y + 0.1:.3f}) "
+               f"{{{graphic(rel(pdf), page, legend, (legend[2] - legend[0]) * scale)}}};")
     tex.append(f"\\path (0,0.1) -- ({WIDTH},{y - 0.6:.3f});")
     tex += [r"\end{tikzpicture}", r"\end{document}", ""]
     src = out / "fig_bio.tex"
