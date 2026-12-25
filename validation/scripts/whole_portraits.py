@@ -149,7 +149,7 @@ def draw(args, call, case, genes, ln_tau, device, out):
     pad = 0.06 * (hi[[gx, gy]] - lo[[gx, gy]])
     xl, yl = (lo[gx] - pad[0], hi[gx] + pad[0]), (lo[gy] - pad[1], hi[gy] + pad[1])
 
-    fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.7), sharex=True, sharey=True, gridspec_kw={"wspace": 0.08})
+    fig, axes = plt.subplots(1, 3, figsize=tuple(args.figsize), sharex=True, sharey=True, gridspec_kw={"wspace": 0.08})
     for p, ax in enumerate(axes):
         color = INK if p == 0 else GHOST
         for path in proj:
@@ -181,8 +181,14 @@ def draw(args, call, case, genes, ln_tau, device, out):
                          zorder=9, bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
     marks = {tag: pp.draw_prediction(ax, call, tag, project, args.tol) for tag, ax in zip(("raw", "gnn"), axes[1:])}
     pp.panel_titles(axes, args, call)
-    fig.text(0.01, 1.0, f"Whole network ({len(genes)} genes): trajectories and points projected on two genes; points "
-             "that differ only in other genes overlap", fontsize=7, color=MUTED, va="bottom")
+    # for the paper figure: the three panels alone, and the legend alone (tight bounding boxes)
+    fig.savefig(out / "fig_panels.pdf", bbox_inches="tight", pad_inches=0.02)
+    lfig = plt.figure(figsize=(10.8, 0.5))
+    pp.legend(lfig, curves=False)
+    lfig.savefig(out / "fig_legend.pdf", bbox_inches="tight", pad_inches=0.02)
+    plt.close(lfig)
+    note = fig.text(0.01, 1.0, f"Whole network ({len(genes)} genes): trajectories and points projected on two genes; "
+                    "points that differ only in other genes overlap", fontsize=7, color=MUTED, va="bottom")
     pp.legend(fig, curves=False)
     pt.save(fig, out / "fig_phase_portrait")
     return {"kind": f"whole network, coordinate projection on {args.genes}", "phenotypes_of_stable_states": labels,
@@ -203,6 +209,7 @@ def main():
     ap.add_argument("--max_calls", type=int, default=20000)
     ap.add_argument("--tol", type=float, default=0.1, help="matching tolerance, decades in every gene")
     ap.add_argument("--starts", type=int, default=90, help="trajectories")
+    ap.add_argument("--figsize", type=float, nargs=2, default=[10.8, 3.0], help="inches; wide and short for the paper figure")
     ap.add_argument("--frames", type=int, default=300)
     ap.add_argument("--time", type=float, default=300.0)
     ap.add_argument("--dt", type=float, default=0.02)

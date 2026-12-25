@@ -17,7 +17,8 @@
 #
 #   sbatch jobs/whole_portraits.sh
 #
-# Outputs: logs/validation/whole_portraits/<network>/<subset>/<case>/. Finished parts are skipped.
+# Outputs: logs/validation/whole_portraits/<network>/<subset>/<case>/: fig_phase_portrait (full), fig_panels.pdf
+# and fig_legend.pdf (used by validation/scripts/compose_figures.py). Finished parts are skipped.
 
 set -euo pipefail
 REPO=${REPO:-/scratch/gilbreth/gupt1042/cofix}
