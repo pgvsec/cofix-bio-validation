@@ -1,12 +1,13 @@
-"""Compose the two biological-validation figures (one per network) with TikZ.
+"""Compose the single biological-validation figure with TikZ: 3 columns x 4 rows, two rows per network.
 
     python validation/scripts/compose_figures.py --results results --out paper/figures
 
-Per network: (A) the network, drawn in TikZ from its functional signed edges, (B) recall per SCC
-module and for the whole network, (C, D) phase portraits. Bars and portraits are vector PDFs placed
-with \\includegraphics (portraits cropped to their panels; one legend kept). Writes
-<out>/fig_bio_<network>.{tex,pdf,png} and <out>/parts/. Needs matplotlib, pandas, pdflatex (TikZ,
-standalone, helvet, sansmath) and pdftocairo.
+Per network, row 1: the network (TikZ, functional signed edges) | share of fixed points found against the
+number of true fixed points per SCC call (pgfplots lines) | share found per SCC and for the whole network
+(pgfplots bars); row 2: the whole-network phase portrait of the success case (ground truth | pure GNN |
+GNN + 15 Newton steps), from validation/scripts/whole_portraits.py (fig_panels.pdf, fig_legend.pdf).
+Writes <out>/fig_bio.{tex,pdf,png}. Needs pandas, pypdf, pdflatex (TikZ, pgfplots, standalone, helvet,
+sansmath) and pdftocairo.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
