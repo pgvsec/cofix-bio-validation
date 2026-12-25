@@ -46,7 +46,8 @@ NETWORKS = {
         "modules": [["Cebpa", "EKLF", "Fli1", "Fog1", "Gata1", "Gata2", "Pu1", "SCL"], ["EgrNab", "Gfi1", "cJun"]],
         "module_names": ["8-gene SCC", "3-gene SCC"],
         "module_sizes": [8, 3],
-        "portraits": [("scc8/success", "8-gene SCC, success"), ("scc8/typical", "8-gene SCC, typical")],
+        "portraits": [("whole_portraits/krumsiek2011/matched/typical", "Whole network (11 genes), typical model"),
+                      ("phase_portraits_v2/krumsiek2011/scc8/typical", "8-gene SCC, typical call")],
         "legend_from": 0,
     },
     "shin2025": {
@@ -71,7 +72,8 @@ NETWORKS = {
                     ["DDIT3", "FOSL2", "FOXO3", "JUN", "KLF5", "NFIL3", "RELB"]],
         "module_names": ["3-gene SCC", "2-gene SCC", "7-gene SCC"],
         "module_sizes": [3, 2, 7],
-        "portraits": [("pair/success", "SREBF1–YY1 SCC, success"), ("scc7/typical", "7-gene SCC, typical")],
+        "portraits": [("whole_portraits/shin2025/matched/typical", "Whole network (15 genes), typical model"),
+                      ("phase_portraits_v2/shin2025/scc7/typical", "7-gene SCC, typical call")],
         "legend_from": 0,
     },
 }
@@ -203,7 +205,10 @@ def compose(name, spec, results, out):
     groups, vals = recall_values(name, spec, results)
     port = []
     for sub, label in spec["portraits"]:
-        pdf = next((results / "phase_portraits_v2" / name / sub).glob("*/fig_phase_portrait.pdf"))
+        found = sorted((results / sub).glob("*/fig_phase_portrait.pdf"))
+        if not found:
+            sys.exit(f"{name}: no portrait in {results / sub} (run jobs/whole_portraits.sh / jobs/failure.sh)")
+        pdf = found[0]
         port.append((pdf, label) + find_boxes(pdf))
     tex = [PREAMBLE, r"\begin{document}", r"\begin{tikzpicture}[x=1cm, y=1cm]",
            ]

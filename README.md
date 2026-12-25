@@ -14,7 +14,12 @@ means copying these files over it. Nothing here changes any existing CoFix-GRN c
 | `validation/scripts/portraits.py`, `jobs/portraits.sh` | Bifurcation, basin and state figures; also a helper library for the scripts below. |
 | `validation/scripts/phase_portraits.py` | Side-by-side ground truth vs GNN phase portraits. |
 | `validation/scripts/failure.py` | Which fixed points the GNN misses, by stability class, size and spectrum. |
-| `jobs/failure.sh` | Runs the phase portraits and the failure analysis. |
+| `validation/scripts/size_sweep.py` | Recall against SCC size on random and biological SCCs. |
+| `jobs/failure.sh` | Runs the SCC phase portraits, the failure analysis and the size sweep. |
+| `validation/scripts/whole_portraits.py`, `jobs/whole_portraits.sh` | Whole-network phase portraits in a marker-gene plane, stable states labelled by phenotype. |
+| `validation/scripts/compose_figures.py` | Builds the per-network paper figures (TikZ) from `results/`. |
+| `results/` | Outputs of the Gilbreth runs. |
+| `paper/` | Draft text of the biological validation and the composed figures. |
 | `validation/PARAMETERS.md` | Why RACIPE for ground-truth parameters. |
 | `validation/CANDIDATES.md` | Networks considered and why Krumsiek and colorectal were kept. |
 | `validation/AUDIT.md` | Audit of the earlier 12-network validation. |
