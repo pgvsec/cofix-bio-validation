@@ -56,7 +56,15 @@ RACIPE params   & .90/.97/.62 & .62/.94/.51 & .36/.84/.50 & .28/.86/.53 & .21/.7
 \end{tabular}
 \end{table}
 
-\paragraph{Multiplicity.} Random SCCs of seven or eight genes have about two fixed points per call (7--11\% of calls with four or more; about a third of the points unstable); the biological modules have 4.4 (colorectal) and 5.0 (myeloid), with 45\% and 52\% of calls at four or more and about half of the points unstable. At equal count, recall agrees: for seven- and eight-gene calls with four or five fixed points it is 0.64 (colorectal, 3{,}387 calls) and 0.46 (myeloid, 450 calls), against 0.43 and 0.48 for random SCCs with training and RACIPE parameters (32 and 39 calls; such calls are rare there).
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../results/size_sweep/fig_size_recall.pdf}\\
+\includegraphics[width=\linewidth]{../results/size_sweep/fig_size_by_count.pdf}
+\caption{Recall against SCC size and multiplicity. (A) Share of true fixed points recovered by GNN + Newton (left) and the pure GNN (right) on random SCCs with training (blue) and RACIPE (orange) parameters, 300 calls per size; dotted, random starts with the same Newton budget; markers, SCCs of the biological networks; training sizes shaded. (B) GNN + Newton recall against the number of true fixed points per SCC call, for SCCs of 2--6 and 7--8 genes. Bands: 95\% bootstrap intervals.}
+\label{fig:si_size}
+\end{figure}
+
+\paragraph{Multiplicity.} Random SCCs of seven or eight genes have about two fixed points per call (7--11\% of calls with four or more; about a third of the points unstable); the biological modules have 4.4 (colorectal) and 5.0 (myeloid), with 45\% and 52\% of calls at four or more and about half of the points unstable. At equal count, the biological modules score no worse: for seven- and eight-gene calls with four or five fixed points, GNN + Newton recall is 0.64 (colorectal, 3{,}387 calls) and 0.46 (myeloid, 450 calls), against 0.43 and 0.48 for random SCCs with training and RACIPE parameters (32 and 39 calls; such calls are rare there).
 
 \paragraph{Proposal count.} In seven- and eight-gene calls with four or five fixed points, the GNN proposes 0.65--0.78 points per true point in every population. When a large module has a single fixed point, the myeloid GNN instead proposes 2.5 points on average, and only 47\% of those calls are exact (91--95\% for the other populations).
 
